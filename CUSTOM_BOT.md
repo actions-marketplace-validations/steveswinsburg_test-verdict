@@ -4,7 +4,7 @@ By default, PR comments posted by Test Verdict appear under the `github-actions`
 
 ## Default Behavior
 
-When you use `steveswinsburg/test-verdict@v1` without overriding `github-token`, `action.yml` defaults to `${{ github.token }}` (GitHub's built-in `GITHUB_TOKEN`). GitHub always attributes comments created with `GITHUB_TOKEN` to the `github-actions` Bot account with the standard GitHub Actions avatar:
+When you use `steveswinsburg/test-verdict@v0` without overriding `github-token`, `action.yml` defaults to `${{ github.token }}` (GitHub's built-in `GITHUB_TOKEN`). GitHub always attributes comments created with `GITHUB_TOKEN` to the `github-actions` Bot account with the standard GitHub Actions avatar:
 
 ![Default PR comment posted by github-actions Bot](default.png)
 
@@ -58,6 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: npm test -- --coverage
 
       - name: Generate Test Verdict App token
@@ -67,7 +69,7 @@ jobs:
           app-id: ${{ vars.TEST_VERDICT_APP_ID }}
           private-key: ${{ secrets.TEST_VERDICT_APP_PRIVATE_KEY }}
 
-      - uses: steveswinsburg/test-verdict@v1
+      - uses: steveswinsburg/test-verdict@v0
         with:
           files: coverage/lcov.info
           min-line: 80
@@ -89,7 +91,7 @@ jobs:
             app-id: ${{ vars.TEST_VERDICT_APP_ID }}
             private-key: ${{ secrets.TEST_VERDICT_APP_PRIVATE_KEY }}
 
-        - uses: steveswinsburg/test-verdict@v1
+        - uses: steveswinsburg/test-verdict@v0
           with:
             files: coverage/lcov.info
             min-line: 80

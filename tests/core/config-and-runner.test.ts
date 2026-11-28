@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -304,5 +304,107 @@ groups:
     expect(unmeasured?.uncoveredLines).toEqual([1, 2, 3, 4]);
     expect(res.overall.diffCoverage?.files.some((f) => f.path === 'README.md')).toBe(false);
     expect(res.overall.diffCoverage?.files.some((f) => f.path === 'src/untested.test.ts')).toBe(false);
+  });
+
+  it('warns with SUSPICIOUS_SINGLE_LINE_COVERAGE when multi-line disk files report 1/1 covered', async () => {
+    const ws = makeWorkspace();
+    mkdirSync(path.join(ws, 'src'), { recursive: true });
+    const longFile = Array.from({ length: 30 }, (_, idx) => `export const line${idx} = ${idx};`).join('\n');
+
+    const suspiciousFiles = ['src/a.ts', 'src/b.ts', 'src/c.ts'];
+    for (const relPath of suspiciousFiles) {
+      writeFileSync(path.join(ws, relPath), longFile);
+    }
+    writeFileSync(path.join(ws, 'src/real.ts'), longFile);
+
+    writeFileSync(
+      path.join(ws, 'coverage.lcov.info'),
+      [
+        'SF:src/a.ts',
+        'DA:1,1',
+        'end_of_record',
+        'SF:src/b.ts',
+        'DA:1,1',
+        'end_of_record',
+        'SF:src/c.ts',
+        'DA:1,1',
+        'end_of_record',
+        'SF:src/real.ts',
+        'DA:1,1',
+        'DA:2,1',
+        'DA:3,0',
+        'end_of_record',
+      ].join('\n'),
+    );
+
+    const res = await runVerdict({
+      workingDirectory: ws,
+      files: ['coverage.lcov.info'],
+      repoFiles: [...suspiciousFiles, 'src/real.ts'],
+      thresholds: { minLine: 50 },
+    });
+
+    expect(res.passed).toBe(true);
+    const warning = res.warnings.find((w) => w.code === 'SUSPICIOUS_SINGLE_LINE_COVERAGE');
+    expect(warning).toBeDefined();
+    expect(warning?.message).toContain('3 of 4 measured files');
+    expect(warning?.message).toContain('src/a.ts, src/b.ts, src/c.ts');
+  });
+
+  it('does not warn on short 1/1 files, files with branches or functions, or missing disk files', async () => {
+    const ws = makeWorkspace();
+    mkdirSync(path.join(ws, 'src'), { recursive: true });
+    const shortFile = 'export * from "./impl";\n';
+    const longFile = Array.from({ length: 30 }, (_, idx) => `export const line${idx} = ${idx};`).join('\n');
+
+    writeFileSync(path.join(ws, 'src/barrel1.ts'), shortFile);
+    writeFileSync(path.join(ws, 'src/barrel2.ts'), shortFile);
+    writeFileSync(path.join(ws, 'src/barrel3.ts'), shortFile);
+    writeFileSync(path.join(ws, 'src/with-branch.ts'), longFile);
+    writeFileSync(path.join(ws, 'src/with-fn.ts'), longFile);
+    // src/not-checked-out.ts intentionally omitted from disk
+
+    writeFileSync(
+      path.join(ws, 'coverage.lcov.info'),
+      [
+        'SF:src/barrel1.ts',
+        'DA:1,1',
+        'end_of_record',
+        'SF:src/barrel2.ts',
+        'DA:1,1',
+        'end_of_record',
+        'SF:src/barrel3.ts',
+        'DA:1,1',
+        'end_of_record',
+        'SF:src/with-branch.ts',
+        'DA:1,1',
+        'BRDA:1,0,0,1',
+        'end_of_record',
+        'SF:src/with-fn.ts',
+        'FN:1,fn',
+        'FNDA:1,fn',
+        'DA:1,1',
+        'end_of_record',
+        'SF:src/not-checked-out.ts',
+        'DA:1,1',
+        'end_of_record',
+      ].join('\n'),
+    );
+
+    const res = await runVerdict({
+      workingDirectory: ws,
+      files: ['coverage.lcov.info'],
+      repoFiles: [
+        'src/barrel1.ts',
+        'src/barrel2.ts',
+        'src/barrel3.ts',
+        'src/with-branch.ts',
+        'src/with-fn.ts',
+        'src/not-checked-out.ts',
+      ],
+    });
+
+    expect(res.passed).toBe(true);
+    expect(res.warnings.some((w) => w.code === 'SUSPICIOUS_SINGLE_LINE_COVERAGE')).toBe(false);
   });
 });

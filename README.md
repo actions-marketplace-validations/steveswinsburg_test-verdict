@@ -64,9 +64,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: npm test -- --coverage
 
-      - uses: steveswinsburg/test-verdict@v1
+      - uses: steveswinsburg/test-verdict@v0
         with:
           files: |
             **/jacocoTestReport.xml
@@ -127,7 +129,8 @@ See [Standalone CLI](#standalone-cli) below for installation and all CLI flags, 
 
 For locked-down organization or reusable workflows:
 
-- **Avoid persisted credentials on disk**: Pass `persist-credentials: false` to `actions/checkout` (or evaluate coverage in a separate job that only downloads the coverage artifact) if earlier steps use minted GitHub App tokens or PATs.
+- **Isolate `pull-requests: write` and avoid persisted credentials**: Put `pull-requests: write` only on a separate publish job that downloads the coverage artifact, so `npm ci` / `yarn install` lifecycle scripts, lint, and tests only hold `contents: read`. Also pass `persist-credentials: false` to `actions/checkout` so git credentials are not left on disk. LCOV, Istanbul, and Cobertura work in the publish job without a checkout, whereas JaCoCo package-path resolution benefits from a `persist-credentials: false` checkout.
+- **Guard against missing reports after early failures**: Add `if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}` when running Test Verdict after test or build steps that might fail before writing a report, so CI does not add a second noisy red step.
 - **Ignore repo-committed config**: Pass `config: none` so a pull request cannot commit `.test-verdict.yml` to exclude files or override workflow thresholds.
 - **Count brand-new untested files in PR diff**: Pass `include:` globs (for example `src/**/*.ts`) and/or enable `coverage.all: true` in your test runner so newly added files absent from the report count as `0%` diff coverage instead of `0/0`.
 - **Pin by commit SHA**: Pin `steveswinsburg/test-verdict@<full-commit-sha>` in high-security pipelines.
@@ -257,7 +260,7 @@ On push to `main`:
 - `.github/workflows/release.yml` automatically:
   1. Publishes the new version to npmjs via Trusted Publishing (OIDC) if not already published.
   2. Creates the `v<version>` GitHub Release with auto-generated release notes.
-  3. Updates the floating major tag (e.g. `v1` for `v1.x.x`) for GitHub Action consumers.
+  3. Updates the floating major tag (e.g. `v0` for `v0.x.x`, `v1` for `v1.x.x`) for GitHub Action consumers.
   4. Packages the Azure Pipelines `.vsix` and attaches it to the GitHub Release for manual upload to the Visual Studio Marketplace.
 
 > To list a release on GitHub Actions Marketplace, edit the created GitHub Release and check **Publish this Action to the GitHub Marketplace**.

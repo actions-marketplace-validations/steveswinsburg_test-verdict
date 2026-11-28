@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import path from 'node:path';
 import fg from 'fast-glob';
 import picomatch from 'picomatch';
@@ -75,6 +75,84 @@ function normalizeChangedLines(
     }
   }
   return normalized;
+}
+
+const MIN_SUSPICIOUS_DISK_LINES = 25;
+const MIN_SUSPICIOUS_FILE_COUNT = 3;
+const MIN_SUSPICIOUS_FILE_RATIO = 0.1;
+const UNCONDITIONAL_SUSPICIOUS_FILE_COUNT = 10;
+
+function fileHasAtLeastLines(absPath: string, minLines: number): boolean {
+  try {
+    const stat = statSync(absPath);
+    if (!stat.isFile() || stat.size === 0) return false;
+
+    const fd = openSync(absPath, 'r');
+    const buf = Buffer.allocUnsafe(16 * 1024);
+    let newlines = 0;
+    let lastByte = 0;
+    try {
+      let bytesRead = 0;
+      while ((bytesRead = readSync(fd, buf, 0, buf.length, null)) > 0) {
+        lastByte = buf[bytesRead - 1]!;
+        for (let i = 0; i < bytesRead; i += 1) {
+          if (buf[i] === 0x0a) {
+            newlines += 1;
+            if (newlines >= minLines) {
+              return true;
+            }
+          }
+        }
+      }
+    } finally {
+      closeSync(fd);
+    }
+
+    const totalLines = lastByte === 0x0a ? newlines : newlines + 1;
+    return totalLines >= minLines;
+  } catch {
+    return false;
+  }
+}
+
+function detectSuspiciousSingleLineFiles(
+  files: Map<string, FileCoverage>,
+  workingDir: string,
+  groupName: string,
+): EvaluationWarning | null {
+  if (files.size < MIN_SUSPICIOUS_FILE_COUNT) return null;
+
+  const suspicious: string[] = [];
+  for (const [filePath, fileCov] of files.entries()) {
+    if (fileCov.lines.size !== 1) continue;
+    const onlyHits = fileCov.lines.values().next().value;
+    if (!onlyHits || onlyHits <= 0) continue;
+    if (fileCov.branches !== null && fileCov.branches.length > 0) continue;
+    if (fileCov.functions !== null && fileCov.functions.length > 0) continue;
+
+    const absPath = path.resolve(workingDir, filePath);
+    const rel = path.relative(workingDir, absPath);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
+
+    if (fileHasAtLeastLines(absPath, MIN_SUSPICIOUS_DISK_LINES)) {
+      suspicious.push(filePath);
+    }
+  }
+
+  const meetsThreshold =
+    suspicious.length >= UNCONDITIONAL_SUSPICIOUS_FILE_COUNT ||
+    (suspicious.length >= MIN_SUSPICIOUS_FILE_COUNT && suspicious.length / files.size >= MIN_SUSPICIOUS_FILE_RATIO);
+  if (!meetsThreshold) return null;
+
+  suspicious.sort();
+  const sample = suspicious.slice(0, 3).join(', ');
+  const suffix = suspicious.length > 3 ? `, and ${suspicious.length - 3} more` : '';
+
+  return {
+    group: groupName,
+    code: 'SUSPICIOUS_SINGLE_LINE_COVERAGE',
+    message: `Found ${suspicious.length} of ${files.size} measured files reporting 1/1 line covered with no branches or functions despite having ${MIN_SUSPICIOUS_DISK_LINES}+ lines on disk (${sample}${suffix}). This often means tests loaded source files as raw text (for example via Vite/Vitest import.meta.glob with ?raw), inflating reported coverage.`,
+  };
 }
 
 async function processGroup(
@@ -159,6 +237,13 @@ async function processGroup(
         code: 'EMPTY_REPORTS',
         message: emptyCoverageMsg,
       });
+    }
+  }
+
+  if (filteredFiles.size > 0) {
+    const suspiciousWarning = detectSuspiciousSingleLineFiles(filteredFiles, workingDir, group.name);
+    if (suspiciousWarning) {
+      warnings.push(suspiciousWarning);
     }
   }
 
