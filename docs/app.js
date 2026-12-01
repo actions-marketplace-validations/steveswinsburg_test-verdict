@@ -1,6 +1,6 @@
 const POPOVER_POLYFILL_URL = 'https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js';
 const ACTION_TAG = 'steveswinsburg/test-verdict@v0';
-const ACTION_SHA = 'steveswinsburg/test-verdict@ddf46ad832f0c7201c9595395c99ff41bd62c3d7 # v0.5.2';
+const ACTION_SHA = 'steveswinsburg/test-verdict@364ac2ebb059403d53ce9f8bd4dfb9da0bb3ea96 # main';
 
 if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
   import(POPOVER_POLYFILL_URL).catch(() => {});
@@ -542,6 +542,7 @@ const els = {
   comment: document.getElementById('cfg-comment'),
   ignoreRepoConfig: document.getElementById('cfg-ignore-repo-config'),
   pinSha: document.getElementById('cfg-pin-sha'),
+  useGithubApp: document.getElementById('cfg-use-github-app'),
 };
 
 function parseList(raw) {
@@ -646,9 +647,14 @@ function generateSnippet(state) {
       ? ['      - uses: actions/checkout@v4', '        with:', '          persist-credentials: false']
       : [];
 
+    const permLine = state.useGithubApp ? '      id-token: write' : '      pull-requests: write';
+    const ghaHardenedNote = state.useGithubApp
+      ? 'Two-job layout using the hosted test-verdict-bot GitHub App via OIDC (id-token: write). Install the app at https://github.com/apps/test-verdict-bot first.'
+      : 'Two-job layout isolates pull-requests: write away from npm/yarn install and test scripts. Uses persist-credentials: false and hashFiles(...) guards.';
+
     return {
       filename: '.github/workflows/coverage.yml',
-      note: 'Two-job layout isolates pull-requests: write away from npm/yarn install and test scripts. Uses persist-credentials: false and hashFiles(...) guards.',
+      note: ghaHardenedNote,
       code: [
         'name: Coverage Gate',
         '',
@@ -677,7 +683,7 @@ function generateSnippet(state) {
         '    runs-on: ubuntu-latest',
         '    permissions:',
         '      contents: read',
-        ...(state.comment ? ['      pull-requests: write'] : []),
+        ...(state.comment ? [permLine] : []),
         '    steps:',
         ...verdictCheckout,
         '      - uses: actions/download-artifact@v4',
@@ -693,9 +699,14 @@ function generateSnippet(state) {
   }
 
   if (state.platform === 'gha-single') {
+    const singlePermLine = state.useGithubApp ? '  id-token: write' : '  pull-requests: write';
+    const ghaSingleNote = state.useGithubApp
+      ? 'Single-job workflow using the hosted test-verdict-bot GitHub App via OIDC (id-token: write). Install the app at https://github.com/apps/test-verdict-bot first.'
+      : 'Single-job workflow with persist-credentials: false and a hashFiles(...) guard so crashed tests do not trigger a second red step.';
+
     return {
       filename: '.github/workflows/coverage.yml',
-      note: 'Single-job workflow with persist-credentials: false and a hashFiles(...) guard so crashed tests do not trigger a second red step.',
+      note: ghaSingleNote,
       code: [
         'name: Coverage Gate',
         '',
@@ -704,7 +715,7 @@ function generateSnippet(state) {
         '',
         'permissions:',
         '  contents: read',
-        ...(state.comment ? ['  pull-requests: write'] : []),
+        ...(state.comment ? [singlePermLine] : []),
         '',
         'jobs:',
         '  test:',
@@ -852,6 +863,7 @@ function updateConfigurator() {
 
   els.pinSha.disabled = !isGha;
   els.comment.disabled = isCli || isYml;
+  els.useGithubApp.disabled = !isGha || !els.comment.checked;
   els.ignoreRepoConfig.disabled = isYml;
   els.include.disabled = isAdo;
 
@@ -874,6 +886,7 @@ function updateConfigurator() {
     comment: els.comment.checked,
     ignoreRepoConfig: els.ignoreRepoConfig.checked,
     pinSha: els.pinSha.checked,
+    useGithubApp: Boolean(els.useGithubApp?.checked && !els.useGithubApp.disabled),
   };
 
   if (state.files.length === 0) {
@@ -919,6 +932,7 @@ document.getElementById('cfg-reset')?.addEventListener('click', () => {
   els.comment.checked = true;
   els.ignoreRepoConfig.checked = true;
   els.pinSha.checked = true;
+  els.useGithubApp.checked = false;
   updateConfigurator();
   announce('Reset configurator to recommended defaults');
 });
