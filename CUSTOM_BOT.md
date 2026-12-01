@@ -100,6 +100,31 @@ jobs:
 
 - **Workflow `permissions`**: When commenting via a GitHub App token, the workflow's `GITHUB_TOKEN` only needs `contents: read`, because `pull-requests: write` is provided by the App installation token.
 
+## Public GitHub App via Cloudflare Worker (Zero Secrets in Repo)
+
+If you want to host Test Verdict as a public GitHub App installed across multiple repositories or organizations without distributing secrets, deploy the OIDC token broker included under `worker/`:
+
+1. Secrets (`GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`) stay in Cloudflare Worker secrets, while the Worker source code remains safely public.
+2. When `use-app` is `auto` (the default) and the workflow grants `id-token: write`, the Action requests a signed GitHub Actions OIDC JWT via `core.getIDToken`, exchanges it at the Worker (`https://test-verdict-app.steve-swinsburg.workers.dev` by default, or your own `app-url`) for a single-repo `pull_requests: write` installation token, masks it with `core.setSecret`, and immediately revokes the token when the step finishes.
+3. Because untrusted fork PRs cannot mint OIDC tokens (and repos without the App installed return `404`), the Action automatically falls back to `github-token` and the Job Step Summary. Set `use-app: false` if you prefer to opt out.
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+
+steps:
+  - uses: actions/checkout@v4
+    with:
+      persist-credentials: false
+  - run: npm test -- --coverage
+  - uses: steveswinsburg/test-verdict@v0
+    with:
+      files: coverage/lcov.info
+```
+
+See [worker/README.md](worker/README.md) for deployment steps, PKCS#1/PKCS#8 PEM handling, and optional `ALLOWED_OWNERS` / `ALLOWED_REPOS` restrictions.
+
 ## Alternative: Dedicated Machine User (PAT)
 
 You can also create a dedicated GitHub machine user account, generate a fine-grained Personal Access Token (PAT) with `Pull requests: Read and write` permission, and pass it via `github-token: ${{ secrets.TEST_VERDICT_PAT }}`. Compared to a GitHub App, this is generally less convenient because comments do not display a `Bot` badge, tokens require manual rotation, and the machine account may count as a paid seat in GitHub organizations.

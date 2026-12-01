@@ -1,4 +1,4 @@
-import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import fg from 'fast-glob';
 import picomatch from 'picomatch';
@@ -81,6 +81,12 @@ const MIN_SUSPICIOUS_DISK_LINES = 25;
 const MIN_SUSPICIOUS_FILE_COUNT = 3;
 const MIN_SUSPICIOUS_FILE_RATIO = 0.1;
 const UNCONDITIONAL_SUSPICIOUS_FILE_COUNT = 10;
+const MAX_SUSPICIOUS_SCAN_BYTES = 64 * 1024;
+
+function isPathWithinRoot(root: string, candidate: string): boolean {
+  const rel = path.relative(root, candidate);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
 
 function fileHasAtLeastLines(absPath: string, minLines: number): boolean {
   try {
@@ -91,6 +97,7 @@ function fileHasAtLeastLines(absPath: string, minLines: number): boolean {
     const buf = Buffer.allocUnsafe(16 * 1024);
     let newlines = 0;
     let lastByte = 0;
+    let bytesScanned = 0;
     try {
       let bytesRead = 0;
       while ((bytesRead = readSync(fd, buf, 0, buf.length, null)) > 0) {
@@ -102,6 +109,10 @@ function fileHasAtLeastLines(absPath: string, minLines: number): boolean {
               return true;
             }
           }
+        }
+        bytesScanned += bytesRead;
+        if (bytesScanned >= MAX_SUSPICIOUS_SCAN_BYTES) {
+          break;
         }
       }
     } finally {
@@ -122,6 +133,13 @@ function detectSuspiciousSingleLineFiles(
 ): EvaluationWarning | null {
   if (files.size < MIN_SUSPICIOUS_FILE_COUNT) return null;
 
+  let realWorkingDir: string;
+  try {
+    realWorkingDir = realpathSync(workingDir);
+  } catch {
+    realWorkingDir = path.resolve(workingDir);
+  }
+
   const suspicious: string[] = [];
   for (const [filePath, fileCov] of files.entries()) {
     if (fileCov.lines.size !== 1) continue;
@@ -131,10 +149,17 @@ function detectSuspiciousSingleLineFiles(
     if (fileCov.functions !== null && fileCov.functions.length > 0) continue;
 
     const absPath = path.resolve(workingDir, filePath);
-    const rel = path.relative(workingDir, absPath);
-    if (rel.startsWith('..') || path.isAbsolute(rel)) continue;
+    if (!isPathWithinRoot(workingDir, absPath)) continue;
 
-    if (fileHasAtLeastLines(absPath, MIN_SUSPICIOUS_DISK_LINES)) {
+    let realFile: string;
+    try {
+      realFile = realpathSync(absPath);
+    } catch {
+      continue;
+    }
+    if (!isPathWithinRoot(realWorkingDir, realFile)) continue;
+
+    if (fileHasAtLeastLines(realFile, MIN_SUSPICIOUS_DISK_LINES)) {
       suspicious.push(filePath);
     }
   }

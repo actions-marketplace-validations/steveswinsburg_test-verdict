@@ -67,6 +67,14 @@ inputs:
     description: 'GitHub token for reading PR diff and posting comments.'
     required: false
     default: ${{ github.token }}
+  app-url:
+    description: 'HTTPS URL of the Test Verdict GitHub App OIDC token broker (Cloudflare Worker).'
+    required: false
+    default: 'https://test-verdict-app.steve-swinsburg.workers.dev'
+  use-app:
+    description: 'Use GitHub App OIDC token exchange when app-url is set: auto | true | false.'
+    required: false
+    default: 'auto'
   working-directory:
     description: 'Working directory containing the repository and coverage reports.'
     required: false

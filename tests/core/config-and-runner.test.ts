@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -406,5 +406,63 @@ groups:
 
     expect(res.passed).toBe(true);
     expect(res.warnings.some((w) => w.code === 'SUSPICIOUS_SINGLE_LINE_COVERAGE')).toBe(false);
+  });
+
+  it('respects 10% ratio gate, truncates sample list past 3 files, and blocks symlink escapes', async () => {
+    const ws = makeWorkspace();
+    const outsideDir = makeWorkspace();
+    mkdirSync(path.join(ws, 'src'), { recursive: true });
+    const longFile = Array.from({ length: 30 }, (_, idx) => `export const line${idx} = ${idx};`).join('\n');
+
+    // 1. Below 10% ratio (3 suspicious out of 33 measured files) and below 10 absolute -> no warning
+    const lowRatioRecords: string[] = [];
+    const lowRatioRepoFiles: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const p = `src/sus-${i}.ts`;
+      writeFileSync(path.join(ws, p), longFile);
+      lowRatioRepoFiles.push(p);
+      lowRatioRecords.push(`SF:${p}\nDA:1,1\nend_of_record`);
+    }
+    for (let i = 0; i < 30; i += 1) {
+      const p = `src/normal-${i}.ts`;
+      writeFileSync(path.join(ws, p), longFile);
+      lowRatioRepoFiles.push(p);
+      lowRatioRecords.push(`SF:${p}\nDA:1,1\nDA:2,1\nend_of_record`);
+    }
+    writeFileSync(path.join(ws, 'low-ratio.lcov.info'), lowRatioRecords.join('\n'));
+
+    const lowRatioRes = await runVerdict({
+      workingDirectory: ws,
+      files: ['low-ratio.lcov.info'],
+      repoFiles: lowRatioRepoFiles,
+    });
+    expect(lowRatioRes.warnings.some((w) => w.code === 'SUSPICIOUS_SINGLE_LINE_COVERAGE')).toBe(false);
+
+    // 2. Above 3 suspicious files triggers ", and N more" and ignores symlink escaping outside ws
+    writeFileSync(path.join(ws, 'src/sus-3.ts'), longFile);
+    writeFileSync(path.join(outsideDir, 'secret.ts'), longFile);
+    symlinkSync(path.join(outsideDir, 'secret.ts'), path.join(ws, 'src/escaped.ts'));
+
+    writeFileSync(
+      path.join(ws, 'four-sus.lcov.info'),
+      [
+        'SF:src/sus-0.ts\nDA:1,1\nend_of_record',
+        'SF:src/sus-1.ts\nDA:1,1\nend_of_record',
+        'SF:src/sus-2.ts\nDA:1,1\nend_of_record',
+        'SF:src/sus-3.ts\nDA:1,1\nend_of_record',
+        'SF:src/escaped.ts\nDA:1,1\nend_of_record',
+      ].join('\n'),
+    );
+
+    const fourRes = await runVerdict({
+      workingDirectory: ws,
+      files: ['four-sus.lcov.info'],
+      repoFiles: ['src/sus-0.ts', 'src/sus-1.ts', 'src/sus-2.ts', 'src/sus-3.ts', 'src/escaped.ts'],
+    });
+    const warning = fourRes.warnings.find((w) => w.code === 'SUSPICIOUS_SINGLE_LINE_COVERAGE');
+    expect(warning).toBeDefined();
+    expect(warning?.message).toContain('4 of 5 measured files');
+    expect(warning?.message).toContain('src/sus-0.ts, src/sus-1.ts, src/sus-2.ts, and 1 more');
+    expect(warning?.message).not.toContain('escaped.ts');
   });
 });
