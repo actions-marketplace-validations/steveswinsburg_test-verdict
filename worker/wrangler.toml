@@ -1,0 +1,10 @@
+name = "test-verdict-app"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+HOMEPAGE_URL = "https://steveswinsburg.github.io/test-verdict/"
+# Optional overrides:
+# EXPECTED_AUDIENCE = "https://test-verdict-app.your-subdomain.workers.dev"
+# ALLOWED_OWNERS = "my-org,my-user"
+# ALLOWED_REPOS = "my-org/my-repo"
