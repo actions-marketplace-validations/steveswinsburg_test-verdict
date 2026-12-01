@@ -1,3 +1,7 @@
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface WorkerEnv {
   GITHUB_APP_ID?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
@@ -5,6 +9,7 @@ export interface WorkerEnv {
   ALLOWED_OWNERS?: string;
   ALLOWED_REPOS?: string;
   HOMEPAGE_URL?: string;
+  TOKEN_RATE_LIMITER?: RateLimiter;
 }
 
 export interface OidcClaims {

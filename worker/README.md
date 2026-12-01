@@ -35,20 +35,20 @@ npx wrangler secret put GITHUB_APP_PRIVATE_KEY < ~/Downloads/your-app.private-ke
 npx wrangler deploy
 ```
 
-Note the deployed `https://...workers.dev` URL (or custom domain). If you put a custom domain or route in front of the Worker, set `EXPECTED_AUDIENCE` in [wrangler.toml](wrangler.toml) to that public origin (`https://...`) so OIDC audience checks match what workflows request.
+Note the deployed URL (`https://test-verdict-app.steve-swinsburg.workers.dev` in the default config). If you attach a custom domain or route in front of the Worker, update `EXPECTED_AUDIENCE` in [wrangler.toml](wrangler.toml) to that public origin (`https://...`) so OIDC audience checks match what workflows request.
 
 Optional access controls in [wrangler.toml](wrangler.toml):
 
 - `ALLOWED_OWNERS`: Comma-separated GitHub orgs/users allowed to exchange tokens (leave unset for a public app).
 - `ALLOWED_REPOS`: Comma-separated `owner/repo` list for strict allowlisting.
 
-## 3. Recommended Cloudflare Edge Hardening
+## 3. Built-in Rate Limiting
 
-In the Cloudflare Dashboard for your Worker / custom domain, consider adding a WAF Rate Limiting rule on `/v1/token` (for example, 60 requests per minute per IP) to prevent unauthenticated flood traffic from hitting GitHub's JWKS or API endpoints.
+[wrangler.toml](wrangler.toml) binds Cloudflare's native Workers Rate Limiting API (`[[ratelimits]]`, `TOKEN_RATE_LIMITER`) with a limit of `60` requests per `60` seconds. [src/index.ts](src/index.ts) enforces it on `POST /v1/token` both per client IP (`ip:<CF-Connecting-IP>`, before OIDC verification) and per repository (`repo:<owner/repo>`, after OIDC verification), returning HTTP `429` with `Retry-After: 60`. This works directly on `workers.dev` with no paid WAF zone required.
 
-## 4. Enable in Workflows (or Set as Default)
+## 4. Enable in Workflows
 
-Workflows can pass the Worker URL directly:
+Because `https://test-verdict-app.steve-swinsburg.workers.dev` is configured as the default `app-url` in [../action.yml](../action.yml), workflows that install the GitHub App only need `id-token: write` (or can override `app-url` for a self-hosted broker, or set `use-app: false` to opt out):
 
 ```yaml
 permissions:
@@ -63,7 +63,4 @@ steps:
   - uses: steveswinsburg/test-verdict@v0
     with:
       files: coverage/lcov.info
-      app-url: https://test-verdict-app.your-subdomain.workers.dev
 ```
-
-Once your production Worker URL is live, you can optionally set it as the default value for `app-url` in [../action.yml](../action.yml) and rebuild `dist/` (`npm run build`).

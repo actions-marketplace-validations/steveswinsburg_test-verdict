@@ -68,9 +68,9 @@ inputs:
     required: false
     default: ${{ github.token }}
   app-url:
-    description: 'Optional HTTPS URL of the Test Verdict GitHub App OIDC token broker (Cloudflare Worker).'
+    description: 'HTTPS URL of the Test Verdict GitHub App OIDC token broker (Cloudflare Worker).'
     required: false
-    default: ''
+    default: 'https://test-verdict-app.steve-swinsburg.workers.dev'
   use-app:
     description: 'Use GitHub App OIDC token exchange when app-url is set: auto | true | false.'
     required: false
