@@ -43,6 +43,7 @@
           <ul id="site-menu" class="site-menu" popover="auto">
             <li><a href="#formats">Formats</a></li>
             <li><a href="#quickstart">Quickstart</a></li>
+            <li><a href="#github-app">GitHub App</a></li>
             <li><a href="#configurator">Configurator</a></li>
             <li><a href="#reference">Reference</a></li>
             <li><a href="#security">Security</a></li>
@@ -365,6 +366,74 @@ groups:
       </div>
     </section>
 
+    <section id="github-app" aria-labelledby="github-app-heading">
+      <div class="section-header">
+        <span class="eyebrow">Public GitHub App</span>
+        <h2 id="github-app-heading">Post as test-verdict-bot with zero stored secrets</h2>
+        <p class="lead">
+          Install the hosted Test Verdict GitHub App once on your repositories or organization, then swap <code>pull-requests: write</code> for <code>id-token: write</code>. No private keys, repository secrets, or custom <code>app-url</code> inputs are required.
+        </p>
+      </div>
+
+      <div class="tab-panel-body">
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/apps/test-verdict-bot/installations/new" rel="noopener noreferrer">Install Test Verdict App</a>
+          <a class="btn btn-secondary" href="https://github.com/apps/test-verdict-bot" rel="noopener noreferrer">View App Page</a>
+        </div>
+
+        <div class="format-grid">
+          <article class="card format-card">
+            <h3>1. Install the GitHub App</h3>
+            <p class="format-ecosystems">
+              Choose the repositories or organization where you want Test Verdict to post. The <strong>Test Verdict Bot</strong> app requests only <strong>Pull requests: Read and write</strong> (plus GitHub's mandatory read-only <strong>Metadata</strong>) and never asks for write access to source code.
+            </p>
+          </article>
+
+          <article class="card format-card">
+            <h3>2. Swap one permission line</h3>
+            <p class="format-ecosystems">
+              Grant <code>id-token: write</code> instead of <code>pull-requests: write</code>. Everything else stays identical, and on untrusted fork PRs or repos without the app installed, Test Verdict degrades cleanly to the Job Step Summary and exit-code gating.
+            </p>
+          </article>
+        </div>
+
+        <div class="code-card">
+          <div class="code-card-header">
+            <span class="code-filename">.github/workflows/coverage.yml</span>
+            <button type="button" class="copy-btn" data-copy-target="app-code-gha">Copy</button>
+          </div>
+          <pre class="code-block"><code id="app-code-gha">name: Coverage Gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci &amp;&amp; npm test -- --coverage
+
+      - if: ${{ !cancelled() &amp;&amp; hashFiles('coverage/lcov.info') != '' }}
+        uses: steveswinsburg/test-verdict@v0
+        with:
+          files: coverage/lcov.info
+          min-line: 80
+          min-diff-line: 90</code></pre>
+        </div>
+
+        <p class="format-notes">
+          How the token flow works: the Action requests a signed GitHub Actions OIDC JWT (<code>core.getIDToken</code>), exchanges it via the Cloudflare Worker broker (<code>https://test-verdict-app.steve-swinsburg.workers.dev</code>) for a single-repo <code>pull_requests: write</code> token, masks it with <code>core.setSecret</code>, and immediately revokes it (<code>DELETE /installation/token</code>) when the step finishes. In a hardened two-job workflow, only the <code>verdict</code> job needs <code>id-token: write</code> while the <code>test</code> job keeps <code>contents: read</code>.
+        </p>
+      </div>
+    </section>
+
     <section id="configurator" aria-labelledby="configurator-heading">
       <div class="section-header">
         <span class="eyebrow">Interactive Configurator</span>
@@ -499,6 +568,10 @@ groups:
                 <input id="cfg-pin-sha" name="pinSha" type="checkbox" checked>
                 <span>Pin GitHub Action by commit SHA</span>
               </label>
+              <label class="checkbox-row">
+                <input id="cfg-use-github-app" name="useGithubApp" type="checkbox">
+                <span>Use <code>test-verdict-bot</code> App (<code>id-token: write</code>)</span>
+              </label>
             </div>
           </fieldset>
 
@@ -568,6 +641,8 @@ groups:
                     <tr><th scope="row"><code>comment</code></th><td><code>true</code></td><td>Post or update a sticky PR comment with coverage results.</td></tr>
                     <tr><th scope="row"><code>step-summary</code></th><td><code>true</code></td><td>Write the full coverage breakdown to the GitHub Job Step Summary.</td></tr>
                     <tr><th scope="row"><code>github-token</code></th><td><code>${{ github.token }}</code></td><td>Token used to read PR changed lines and post PR comments.</td></tr>
+                    <tr><th scope="row"><code>app-url</code></th><td><code>https://test-verdict-app.steve-swinsburg.workers.dev</code></td><td>HTTPS URL of the Test Verdict GitHub App OIDC token broker (Cloudflare Worker).</td></tr>
+                    <tr><th scope="row"><code>use-app</code></th><td><code>auto</code></td><td>Use GitHub App OIDC token exchange when <code>app-url</code> is set: <code>auto</code>, <code>true</code>, or <code>false</code>.</td></tr>
                     <tr><th scope="row"><code>working-directory</code></th><td><code>.</code></td><td>Working directory containing the repository and coverage reports.</td></tr>
                   </tbody>
                 </table>
@@ -780,7 +855,7 @@ groups:
             <img src="assets/pr-comment.png" alt="Default PR comment posted by github-actions Bot showing Test Verdict coverage summary" width="1200" height="401" loading="lazy">
           </div>
           <p>
-            To post under a custom bot name and icon, create a GitHub App with <code>Pull requests: Read and write</code>, mint an installation token with <code>actions/create-github-app-token</code>, and pass it to <code>github-token</code>. See <a href="https://github.com/steveswinsburg/test-verdict/blob/main/CUSTOM_BOT.md" rel="noopener noreferrer">CUSTOM_BOT.md</a> for the step-by-step setup.
+            To post as <code>test-verdict-bot</code> with zero stored secrets, install the hosted <a href="https://github.com/apps/test-verdict-bot" rel="noopener noreferrer">Test Verdict GitHub App</a> on your repository and grant <code>id-token: write</code> in your workflow. You can also self-host the Cloudflare Worker token broker from <a href="https://github.com/steveswinsburg/test-verdict/blob/main/worker/README.md" rel="noopener noreferrer">worker/README.md</a>, or mint tokens manually with <code>actions/create-github-app-token</code> as shown in <a href="https://github.com/steveswinsburg/test-verdict/blob/main/CUSTOM_BOT.md" rel="noopener noreferrer">CUSTOM_BOT.md</a>.
           </p>
         </div>
       </details>
