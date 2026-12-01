@@ -11,12 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     strategy:
       matrix:
         node-version: [26.x]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
@@ -27,12 +28,36 @@ jobs:
       - run: npm run build
       - name: Verify dist and Azure manifests are up to date
         run: git diff --exit-code dist/ azure-pipelines/
+      - name: Dogfood test-verdict CLI
+        run: node dist/cli.cjs --files coverage/lcov.info --min-line 80 --markdown
+      - name: Upload coverage report
+        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/lcov.info
+          retention-days: 1
+
+  verdict:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Checkout is only needed here because this repo dogfoods the local action via `uses: ./`.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage
       - name: Dogfood Test Verdict Action
+        if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
         uses: ./
         with:
           files: coverage/lcov.info
           config: none
           min-line: 80
           min-diff-line: 80
-      - name: Dogfood test-verdict CLI
-        run: node dist/cli.cjs --files coverage/lcov.info --min-line 80 --markdown
