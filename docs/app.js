@@ -545,10 +545,35 @@ const els = {
 };
 
 function parseList(raw) {
-  return raw
-    .split(/[\r\n,]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const out = [];
+  let buf = '';
+  let depth = 0;
+
+  for (const ch of raw) {
+    if (ch === '\r') continue;
+    if (ch === '\n') {
+      const part = buf.trim();
+      if (part) out.push(part);
+      buf = '';
+      depth = 0;
+      continue;
+    }
+    if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1;
+    } else if (ch === ',' && depth === 0) {
+      const part = buf.trim();
+      if (part) out.push(part);
+      buf = '';
+      continue;
+    }
+    buf += ch;
+  }
+
+  const tail = buf.trim();
+  if (tail) out.push(tail);
+  return out;
 }
 
 function clampPct(raw) {

@@ -331,4 +331,52 @@ describe('Cloudflare Worker GitHub App OIDC token broker', () => {
     );
     expect(notInstalled.status).toBe(404);
   });
+
+  it('enforces per-IP and per-repo rate limits via TOKEN_RATE_LIMITER', async () => {
+    const { oidcPublicJwk, appPkcs8Pem, nowSec, brokerOrigin, makeOidcJwt } = await createFixtures();
+    const oidcToken = await makeOidcJwt();
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === GITHUB_OIDC_JWKS_URL) {
+        return new Response(
+          JSON.stringify({ keys: [{ ...oidcPublicJwk, kid: 'oidc-key-1', kty: 'RSA', alg: 'RS256' }] }),
+          { status: 200 },
+        );
+      }
+      throw new Error(`GitHub API should not be called when rate-limited: ${url}`);
+    });
+
+    const handler = createHandler({ fetchImpl: fetchMock as typeof fetch, nowSec: () => nowSec });
+
+    // 1. Per-IP rate limit rejects before calling JWKS or GitHub API
+    const ipLimiter = { limit: vi.fn().mockResolvedValue({ success: false }) };
+    const ipLimited = await handler.fetch(
+      new Request(`${brokerOrigin}/v1/token`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${oidcToken}`, 'CF-Connecting-IP': '203.0.113.10' },
+      }),
+      { GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: appPkcs8Pem, TOKEN_RATE_LIMITER: ipLimiter },
+    );
+    expect(ipLimited.status).toBe(429);
+    expect(ipLimited.headers.get('Retry-After')).toBe('60');
+    expect(ipLimiter.limit).toHaveBeenCalledWith({ key: 'ip:203.0.113.10' });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // 2. Per-repo rate limit rejects after OIDC verification and before GitHub App API
+    const repoLimiter = {
+      limit: vi.fn(async ({ key }: { key: string }) => ({ success: !key.startsWith('repo:') })),
+    };
+    const repoLimited = await handler.fetch(
+      new Request(`${brokerOrigin}/v1/token`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${oidcToken}`, 'CF-Connecting-IP': '203.0.113.10' },
+      }),
+      { GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: appPkcs8Pem, TOKEN_RATE_LIMITER: repoLimiter },
+    );
+    expect(repoLimited.status).toBe(429);
+    expect(repoLimited.headers.get('Retry-After')).toBe('60');
+    expect(repoLimiter.limit).toHaveBeenCalledWith({ key: 'ip:203.0.113.10' });
+    expect(repoLimiter.limit).toHaveBeenCalledWith({ key: 'repo:acme/web' });
+  });
 });

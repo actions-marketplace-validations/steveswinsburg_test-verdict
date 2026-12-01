@@ -1,19 +1,12 @@
 import * as core from '@actions/core';
 import * as github from '@actions/github';
-import { isConfigDisabled } from '../core/config-loader.js';
+import { isConfigDisabled, parseGlobList } from '../core/config-loader.js';
 import { runVerdict } from '../core/runner.js';
 import { parseUseAppMode, resolveAppToken, revokeInstallationToken } from './app-token.js';
 import { getPrChangedLines, upsertPrComment, writeStepSummary } from '../reporters/github.js';
 import { buildSummaryJson, DEFAULT_MAX_COMMENT_LENGTH, renderVerdictMarkdown } from '../reporters/markdown.js';
 import type { FormatId } from '../types/coverage.js';
 import type { ChangedFileLines } from '../types/diff.js';
-
-function parseListInput(raw: string): string[] {
-  return raw
-    .split(/[\r\n,]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
 
 function parseOptionalNumber(name: string): number | undefined {
   const raw = core.getInput(name).trim();
@@ -33,9 +26,9 @@ function parseBooleanInput(name: string, defaultValue: boolean): boolean {
 
 export async function runAction(): Promise<void> {
   const workingDirectory = core.getInput('working-directory') || '.';
-  const filesInput = parseListInput(core.getInput('files'));
-  const includeInput = parseListInput(core.getInput('include'));
-  const excludeInput = parseListInput(core.getInput('exclude'));
+  const filesInput = parseGlobList(core.getInput('files'));
+  const includeInput = parseGlobList(core.getInput('include'));
+  const excludeInput = parseGlobList(core.getInput('exclude'));
   const formatRaw = (core.getInput('format') || 'auto').trim().toLowerCase() as FormatId | 'auto';
   const configRaw = core.getInput('config').trim();
   const configInput = isConfigDisabled(configRaw) ? false : configRaw || '.test-verdict.yml';

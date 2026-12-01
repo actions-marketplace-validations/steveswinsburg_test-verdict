@@ -8,7 +8,7 @@ branding:
 
 inputs:
   files:
-    description: 'Newline or comma-separated glob patterns for coverage report files.'
+    description: 'Newline or comma-separated glob patterns for coverage report files (commas inside {...} brace groups are preserved).'
     required: false
   format:
     description: 'Report format override: auto | lcov | cobertura | jacoco | istanbul | gocover | opencover.'
@@ -19,10 +19,10 @@ inputs:
     required: false
     default: '.test-verdict.yml'
   include:
-    description: 'Newline or comma-separated glob patterns of source paths to include (changed files matching include but missing from reports count as 0% covered).'
+    description: 'Newline or comma-separated glob patterns of source paths to include (commas inside {...} brace groups are preserved; changed files matching include but missing from reports count as 0% covered).'
     required: false
   exclude:
-    description: 'Newline or comma-separated glob patterns of source paths to exclude.'
+    description: 'Newline or comma-separated glob patterns of source paths to exclude (commas inside {...} brace groups are preserved).'
     required: false
   report-id:
     description: 'Unique identifier for sticky PR comments when running multiple steps.'
@@ -68,9 +68,9 @@ inputs:
     required: false
     default: ${{ github.token }}
   app-url:
-    description: 'Optional HTTPS URL of the Test Verdict GitHub App OIDC token broker (Cloudflare Worker).'
+    description: 'HTTPS URL of the Test Verdict GitHub App OIDC token broker (Cloudflare Worker).'
     required: false
-    default: ''
+    default: 'https://test-verdict-app.steve-swinsburg.workers.dev'
   use-app:
     description: 'Use GitHub App OIDC token exchange when app-url is set: auto | true | false.'
     required: false

@@ -4,7 +4,7 @@ By default, PR comments posted by Test Verdict appear under the `github-actions`
 
 ## Default Behavior
 
-When you use `steveswinsburg/test-verdict@v1` without overriding `github-token`, `action.yml` defaults to `${{ github.token }}` (GitHub's built-in `GITHUB_TOKEN`). GitHub always attributes comments created with `GITHUB_TOKEN` to the `github-actions` Bot account with the standard GitHub Actions avatar:
+When you use `steveswinsburg/test-verdict@v0` without overriding `github-token`, `action.yml` defaults to `${{ github.token }}` (GitHub's built-in `GITHUB_TOKEN`). GitHub always attributes comments created with `GITHUB_TOKEN` to the `github-actions` Bot account with the standard GitHub Actions avatar:
 
 ![Default PR comment posted by github-actions Bot](default.png)
 
@@ -58,6 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: npm test -- --coverage
 
       - name: Generate Test Verdict App token
@@ -67,7 +69,7 @@ jobs:
           app-id: ${{ vars.TEST_VERDICT_APP_ID }}
           private-key: ${{ secrets.TEST_VERDICT_APP_PRIVATE_KEY }}
 
-      - uses: steveswinsburg/test-verdict@v1
+      - uses: steveswinsburg/test-verdict@v0
         with:
           files: coverage/lcov.info
           min-line: 80
@@ -89,7 +91,7 @@ jobs:
             app-id: ${{ vars.TEST_VERDICT_APP_ID }}
             private-key: ${{ secrets.TEST_VERDICT_APP_PRIVATE_KEY }}
 
-        - uses: steveswinsburg/test-verdict@v1
+        - uses: steveswinsburg/test-verdict@v0
           with:
             files: coverage/lcov.info
             min-line: 80
@@ -103,8 +105,8 @@ jobs:
 If you want to host Test Verdict as a public GitHub App installed across multiple repositories or organizations without distributing secrets, deploy the OIDC token broker included under `worker/`:
 
 1. Secrets (`GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`) stay in Cloudflare Worker secrets, while the Worker source code remains safely public.
-2. When a workflow passes `app-url` (and grants `id-token: write`), the Action requests a signed GitHub Actions OIDC JWT via `core.getIDToken`, exchanges it at `POST /v1/token` for a single-repo `pull_requests: write` installation token, masks it with `core.setSecret`, and immediately revokes the token when the step finishes.
-3. Because untrusted fork PRs cannot mint OIDC tokens, the Action automatically falls back to `github-token` (and Step Summary) when `use-app: auto` is set.
+2. When `use-app` is `auto` (the default) and the workflow grants `id-token: write`, the Action requests a signed GitHub Actions OIDC JWT via `core.getIDToken`, exchanges it at the Worker (`https://test-verdict-app.steve-swinsburg.workers.dev` by default, or your own `app-url`) for a single-repo `pull_requests: write` installation token, masks it with `core.setSecret`, and immediately revokes the token when the step finishes.
+3. Because untrusted fork PRs cannot mint OIDC tokens (and repos without the App installed return `404`), the Action automatically falls back to `github-token` and the Job Step Summary. Set `use-app: false` if you prefer to opt out.
 
 ```yaml
 permissions:
@@ -119,7 +121,6 @@ steps:
   - uses: steveswinsburg/test-verdict@v0
     with:
       files: coverage/lcov.info
-      app-url: https://test-verdict-app.your-subdomain.workers.dev
 ```
 
 See [worker/README.md](worker/README.md) for deployment steps, PKCS#1/PKCS#8 PEM handling, and optional `ALLOWED_OWNERS` / `ALLOWED_REPOS` restrictions.
