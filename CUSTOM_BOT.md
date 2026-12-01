@@ -102,7 +102,7 @@ jobs:
 
 ## Public GitHub App via Cloudflare Worker (Zero Secrets in Repo)
 
-If you want to host Test Verdict as a public GitHub App installed across multiple repositories or organizations without distributing secrets, deploy the OIDC token broker included under `worker/`:
+Install the hosted public [`test-verdict-bot`](https://github.com/apps/test-verdict-bot) GitHub App on your repositories or organization (`https://github.com/apps/test-verdict-bot/installations/new`) to post PR comments as `test-verdict-bot` without storing any secrets, or deploy your own OIDC token broker from `worker/`:
 
 1. Secrets (`GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`) stay in Cloudflare Worker secrets, while the Worker source code remains safely public.
 2. When `use-app` is `auto` (the default) and the workflow grants `id-token: write`, the Action requests a signed GitHub Actions OIDC JWT via `core.getIDToken`, exchanges it at the Worker (`https://test-verdict-app.steve-swinsburg.workers.dev` by default, or your own `app-url`) for a single-repo `pull_requests: write` installation token, masks it with `core.setSecret`, and immediately revokes the token when the step finishes.
