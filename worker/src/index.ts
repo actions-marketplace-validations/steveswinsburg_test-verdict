@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from './crypto.js';
 import { mintRepoInstallationToken } from './github-app.js';
 import { OidcVerificationError, verifyGitHubOidcToken } from './oidc.js';
 import type { BrokerDeps, WorkerEnv } from './types.js';
@@ -77,7 +78,7 @@ export function createHandler(deps: BrokerDeps = {}) {
           return jsonResponse({ error: 'Missing Authorization Bearer OIDC token.' }, 401);
         }
 
-        const expectedAudience = (env.EXPECTED_AUDIENCE?.trim() || url.origin).replace(/\/+$/, '');
+        const expectedAudience = stripTrailingSlashes(env.EXPECTED_AUDIENCE?.trim() || url.origin);
         let claims;
         try {
           claims = await verifyGitHubOidcToken(bearer, {

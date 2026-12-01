@@ -5,6 +5,20 @@ const RSA_ALGO_IDENTIFIER = new Uint8Array([
   0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00,
 ]);
 
+/** Strip trailing occurrences of a single ASCII character in O(n) time without regex backtracking. */
+export function stripTrailingChar(value: string, charCode: number): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === charCode) {
+    end -= 1;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
+/** Strip trailing forward slashes in O(n) time without regex backtracking. */
+export function stripTrailingSlashes(value: string): string {
+  return stripTrailingChar(value, 47 /* '/' */);
+}
+
 /** Encode bytes or a UTF-8 string as URL-safe base64 without padding. */
 export function base64UrlEncode(input: Uint8Array | string): string {
   const bytes = typeof input === 'string' ? textEncoder.encode(input) : input;
@@ -12,7 +26,7 @@ export function base64UrlEncode(input: Uint8Array | string): string {
   for (let i = 0; i < bytes.length; i += 1) {
     binary += String.fromCharCode(bytes[i]!);
   }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return stripTrailingChar(btoa(binary).replace(/\+/g, '-').replace(/\//g, '_'), 61 /* '=' */);
 }
 
 /** Decode a URL-safe base64 string into bytes. */

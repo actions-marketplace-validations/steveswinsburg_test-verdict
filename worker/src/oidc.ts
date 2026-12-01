@@ -1,4 +1,4 @@
-import { base64UrlDecode } from './crypto.js';
+import { base64UrlDecode, stripTrailingSlashes } from './crypto.js';
 import type { JwksDocument, JwksKey, OidcClaims } from './types.js';
 
 export const GITHUB_OIDC_ISSUER = 'https://token.actions.githubusercontent.com';
@@ -84,7 +84,7 @@ async function getJwkByKid(kid: string, fetchImpl: typeof fetch): Promise<JwksKe
 }
 
 function normalizeAudience(value: string): string {
-  return value.trim().replace(/\/+$/, '');
+  return stripTrailingSlashes(value.trim());
 }
 
 function audienceMatches(audClaim: unknown, expectedAudience: string): boolean {

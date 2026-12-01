@@ -1,3 +1,5 @@
+import { stripTrailingSlashes } from '../core/path-normalizer.js';
+
 export type UseAppMode = 'auto' | 'true' | 'false';
 
 export interface ResolveAppTokenOptions {
@@ -54,7 +56,7 @@ export async function resolveAppToken(options: ResolveAppTokenOptions): Promise<
     return options.useApp === 'true' ? { warning: msg } : { info: `${msg}; falling back to github-token.` };
   }
 
-  const endpoint = `${trimmedUrl.replace(/\/+$/, '')}/v1/token`;
+  const endpoint = `${stripTrailingSlashes(trimmedUrl)}/v1/token`;
   const fetchImpl = options.fetchImpl ?? fetch;
   try {
     const init: RequestInit = {
