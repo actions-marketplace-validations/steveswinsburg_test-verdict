@@ -78,6 +78,14 @@ export function createHandler(deps: BrokerDeps = {}) {
           return jsonResponse({ error: 'Missing Authorization Bearer OIDC token.' }, 401);
         }
 
+        if (env.TOKEN_RATE_LIMITER) {
+          const clientIp = request.headers.get('CF-Connecting-IP')?.trim() || 'unknown';
+          const ipLimit = await env.TOKEN_RATE_LIMITER.limit({ key: `ip:${clientIp}` });
+          if (!ipLimit.success) {
+            return jsonResponse({ error: 'Rate limit exceeded. Try again shortly.' }, 429, { 'Retry-After': '60' });
+          }
+        }
+
         const expectedAudience = stripTrailingSlashes(env.EXPECTED_AUDIENCE?.trim() || url.origin);
         let claims;
         try {
@@ -101,6 +109,17 @@ export function createHandler(deps: BrokerDeps = {}) {
         const allowedRepos = parseAllowlist(env.ALLOWED_REPOS);
         if (allowedRepos && !allowedRepos.has(claims.repository.toLowerCase())) {
           return jsonResponse({ error: 'Repository is not allowed by this broker.' }, 403);
+        }
+
+        if (env.TOKEN_RATE_LIMITER) {
+          const repoLimit = await env.TOKEN_RATE_LIMITER.limit({ key: `repo:${claims.repository.toLowerCase()}` });
+          if (!repoLimit.success) {
+            return jsonResponse(
+              { error: 'Rate limit exceeded for repository. Try again shortly.' },
+              429,
+              { 'Retry-After': '60' },
+            );
+          }
         }
 
         try {
