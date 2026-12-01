@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { parseGlobList } from '../core/config-loader.js';
 import { parseUnifiedDiff } from '../core/diff.js';
 import { runVerdict } from '../core/runner.js';
 import {
@@ -17,13 +18,6 @@ import {
 import { buildSummaryJson, DEFAULT_MAX_COMMENT_LENGTH, renderVerdictMarkdown } from '../reporters/markdown.js';
 import type { FormatId } from '../types/coverage.js';
 import type { ChangedFileLines } from '../types/diff.js';
-
-function parseListInput(raw: string): string[] {
-  return raw
-    .split(/[\r\n,]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
 
 function parseOptionalNumber(name: string): number | undefined {
   const raw = getAzureTaskInput(name);
@@ -75,8 +69,8 @@ function getAzurePrChangedLines(
 
 export async function runAzureTask(): Promise<void> {
   const workingDirectory = resolveAzureWorkingDirectory(getAzureTaskInput('workingDirectory'));
-  const filesInput = parseListInput(getAzureTaskInput('files'));
-  const excludeInput = parseListInput(getAzureTaskInput('exclude'));
+  const filesInput = parseGlobList(getAzureTaskInput('files'));
+  const excludeInput = parseGlobList(getAzureTaskInput('exclude'));
   const formatRaw = (getAzureTaskInput('format') || 'auto').toLowerCase() as FormatId | 'auto';
   const configInput = getAzureTaskInput('config') || '.test-verdict.yml';
   const reportId = getAzureTaskInput('reportId') || undefined;

@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseGlobList } from '../../src/core/config-loader.js';
 import { runVerdict } from '../../src/core/runner.js';
 
 const fixturesDir = path.resolve(process.cwd(), 'tests/fixtures');
@@ -464,5 +465,54 @@ groups:
     expect(warning?.message).toContain('4 of 5 measured files');
     expect(warning?.message).toContain('src/sus-0.ts, src/sus-1.ts, src/sus-2.ts, and 1 more');
     expect(warning?.message).not.toContain('escaped.ts');
+  });
+
+  it('preserves commas inside brace globs across parseGlobList and YAML config strings', async () => {
+    expect(parseGlobList('src/**/*.{ts,tsx}')).toEqual(['src/**/*.{ts,tsx}']);
+    expect(parseGlobList('src/**/*.{ts,tsx}, lib/**/*.{js,mjs}')).toEqual([
+      'src/**/*.{ts,tsx}',
+      'lib/**/*.{js,mjs}',
+    ]);
+    expect(parseGlobList('{src,packages/{a,b}}/**/*.{ts,tsx}')).toEqual([
+      '{src,packages/{a,b}}/**/*.{ts,tsx}',
+    ]);
+    expect(parseGlobList('src/**/*.{ts,tsx}\r\n\r\n  lib/**/*.js  \n')).toEqual([
+      'src/**/*.{ts,tsx}',
+      'lib/**/*.js',
+    ]);
+    // Unclosed brace resets on newline so it cannot swallow subsequent patterns
+    expect(parseGlobList('src/{a,b\nlib/**/*.ts, dist/**')).toEqual([
+      'src/{a,b',
+      'lib/**/*.ts',
+      'dist/**',
+    ]);
+
+    const ws = makeWorkspace();
+    writeFileSync(
+      path.join(ws, 'brace.lcov.info'),
+      [
+        'SF:src/button.tsx\nDA:1,1\nend_of_record',
+        'SF:src/math.ts\nDA:1,1\nend_of_record',
+        'SF:src/button.test.tsx\nDA:1,0\nend_of_record',
+        'SF:src/math.spec.ts\nDA:1,0\nend_of_record',
+      ].join('\n'),
+    );
+    writeFileSync(
+      path.join(ws, '.test-verdict.yml'),
+      [
+        'files: "brace.lcov.info"',
+        'include: "src/**/*.{ts,tsx}"',
+        'exclude: "src/**/*.{test,spec}.{ts,tsx}"',
+      ].join('\n'),
+    );
+
+    const res = await runVerdict({
+      workingDirectory: ws,
+      repoFiles: ['src/button.tsx', 'src/math.ts', 'src/button.test.tsx', 'src/math.spec.ts'],
+    });
+    expect(res.overall.files.has('src/button.tsx')).toBe(true);
+    expect(res.overall.files.has('src/math.ts')).toBe(true);
+    expect(res.overall.files.has('src/button.test.tsx')).toBe(false);
+    expect(res.overall.files.has('src/math.spec.ts')).toBe(false);
   });
 });
