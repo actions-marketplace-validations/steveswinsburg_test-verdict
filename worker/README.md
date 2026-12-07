@@ -60,7 +60,7 @@ steps:
     with:
       persist-credentials: false
   - run: npm test -- --coverage
-  - uses: steveswinsburg/test-verdict@v0
+  - uses: steveswinsburg/test-verdict@v1
     with:
       files: coverage/lcov.info
 ```

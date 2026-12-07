@@ -1,8 +1,8 @@
 # Test Verdict for Azure Pipelines
 
-Test Verdict is available as a native Azure Pipelines Task (`TestVerdict@0`) packaged under [azure-pipelines/](azure-pipelines/). Once installed in your Azure DevOps organization, add it to `azure-pipelines.yml` just like the GitHub Action.
+Test Verdict is available as a native Azure Pipelines Task (`TestVerdict@1`) packaged under [azure-pipelines/](azure-pipelines/). Once installed in your Azure DevOps organization, add it to `azure-pipelines.yml` just like the GitHub Action.
 
-> **Version note:** The task major version tracks `package.json` (`TestVerdict@0` during `0.x`, and `TestVerdict@1` once `1.0.0` is released).
+> **Version note:** The task major version tracks `package.json` (`TestVerdict@1` for `1.x`; `TestVerdict@0` was used for `0.x`).
 
 When run in an Azure Pipelines pull request build, the `TestVerdict` task:
 
@@ -12,7 +12,7 @@ When run in an Azure Pipelines pull request build, the `TestVerdict` task:
 4. Emits task output variables (`lineCoverage`, `branchCoverage`, `functionCoverage`, `diffCoverage`, `passed`, `summaryJson`) and warning/error annotations.
 5. Fails the task when enforced thresholds are violated.
 
-## Quickstart (`TestVerdict@0`)
+## Quickstart (`TestVerdict@1`)
 
 ### Node.js / TypeScript (LCOV)
 
@@ -37,7 +37,7 @@ steps:
   - script: npm ci && npx vitest run --coverage --coverage.reporter=lcov
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/lcov.info
       minLine: '80'
@@ -54,7 +54,7 @@ steps:
   - script: ./gradlew test jacocoTestReport
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: '**/build/reports/jacoco/test/jacocoTestReport.xml'
       minLine: '80'
@@ -73,7 +73,7 @@ steps:
   - script: dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: TestResults/**/coverage.cobertura.xml
       minLine: '80'
@@ -112,7 +112,7 @@ See [EXAMPLES.md](EXAMPLES.md#azure-pipelines-recipes) for the full set of Azure
 Name the task step (for example `name: testVerdict`) to reference its outputs in downstream steps:
 
 ```yaml
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     name: testVerdict
     inputs:
       files: coverage/lcov.info

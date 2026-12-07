@@ -1,6 +1,6 @@
 const POPOVER_POLYFILL_URL = 'https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js';
-const ACTION_TAG = 'steveswinsburg/test-verdict@v0';
-const ACTION_SHA = 'steveswinsburg/test-verdict@364ac2ebb059403d53ce9f8bd4dfb9da0bb3ea96 # main';
+const ACTION_TAG = 'steveswinsburg/test-verdict@v1';
+const ACTION_SHA = 'steveswinsburg/test-verdict@dfecc88cdd12c226846a0bcc9261ea745bab63ae # v1.0.0';
 
 if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
   import(POPOVER_POLYFILL_URL).catch(() => {});
@@ -756,7 +756,7 @@ function generateSnippet(state) {
 
     return {
       filename: 'azure-pipelines.yml',
-      note: 'Uses fetchDepth: 0 so System.PullRequest.TargetBranch git history is available for PR diff coverage. Note: TestVerdict@0 uses exclude (include is GitHub/CLI/YAML).',
+      note: 'Uses fetchDepth: 0 so System.PullRequest.TargetBranch git history is available for PR diff coverage. Note: TestVerdict@1 uses exclude (include is GitHub/CLI/YAML).',
       code: [
         'trigger:',
         '  - main',
@@ -773,7 +773,7 @@ function generateSnippet(state) {
         '',
         ...presetInfo.adoSetup,
         '',
-        '  - task: TestVerdict@0',
+        '  - task: TestVerdict@1',
         '    inputs:',
         ...inputs,
       ].join('\n'),

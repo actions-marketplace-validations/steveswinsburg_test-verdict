@@ -86,8 +86,8 @@
             <a class="btn btn-secondary" href="https://github.com/steveswinsburg/test-verdict" rel="noopener noreferrer">View on GitHub</a>
           </div>
           <div class="hero-meta">
-            <span><strong>GitHub Action:</strong> <code>steveswinsburg/test-verdict@v0</code></span>
-            <span><strong>Azure Task:</strong> <code>TestVerdict@0</code></span>
+            <span><strong>GitHub Action:</strong> <code>steveswinsburg/test-verdict@v1</code></span>
+            <span><strong>Azure Task:</strong> <code>TestVerdict@1</code></span>
             <span><strong>CLI:</strong> <code>npx test-verdict</code></span>
           </div>
         </div>
@@ -271,7 +271,7 @@ jobs:
       - run: npm ci &amp;&amp; npm test -- --coverage
 
       - if: ${{ !cancelled() &amp;&amp; hashFiles('coverage/lcov.info') != '' }}
-        uses: steveswinsburg/test-verdict@v0
+        uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/lcov.info
           min-line: 80
@@ -303,7 +303,7 @@ steps:
   - script: npm ci &amp;&amp; npx vitest run --coverage --coverage.reporter=lcov
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/lcov.info
       minLine: '80'
@@ -421,7 +421,7 @@ jobs:
       - run: npm ci &amp;&amp; npm test -- --coverage
 
       - if: ${{ !cancelled() &amp;&amp; hashFiles('coverage/lcov.info') != '' }}
-        uses: steveswinsburg/test-verdict@v0
+        uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/lcov.info
           min-line: 80
@@ -453,7 +453,7 @@ jobs:
                 <select id="cfg-platform" name="platform">
                   <option value="gha-hardened">GitHub Actions (2-Job Hardened)</option>
                   <option value="gha-single">GitHub Actions (Single Job)</option>
-                  <option value="ado">Azure Pipelines (TestVerdict@0)</option>
+                  <option value="ado">Azure Pipelines (TestVerdict@1)</option>
                   <option value="cli">Standalone CLI (npx test-verdict)</option>
                   <option value="yml">Config File (.test-verdict.yml)</option>
                 </select>
@@ -674,7 +674,7 @@ jobs:
             <div class="tab-panel-body">
               <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ado-inputs-caption">
                 <table class="data-table ref-table ref-table-3col">
-                  <caption id="ado-inputs-caption">Azure Pipelines Task Inputs (<code>TestVerdict@0</code>)</caption>
+                  <caption id="ado-inputs-caption">Azure Pipelines Task Inputs (<code>TestVerdict@1</code>)</caption>
                   <thead>
                     <tr>
                       <th scope="col">Input</th>

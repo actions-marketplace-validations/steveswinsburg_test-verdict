@@ -71,7 +71,7 @@ jobs:
           persist-credentials: false
       - run: npm test -- --coverage
 
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: |
             **/jacocoTestReport.xml
@@ -103,7 +103,7 @@ steps:
 
   # Run your test & coverage command (e.g. ./gradlew test jacocoTestReport, dotnet test, or npm test -- --coverage)
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: |
         **/jacocoTestReport.xml

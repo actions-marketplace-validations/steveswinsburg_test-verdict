@@ -65,7 +65,7 @@ jobs:
       - run: npx vitest run --coverage --coverage.reporter=lcov
 
       - if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
-        uses: steveswinsburg/test-verdict@v0
+        uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/lcov.info
           exclude: |
@@ -116,7 +116,7 @@ jobs:
       - run: pip install -r requirements.txt pytest pytest-cov
       - run: pytest --cov=src --cov-branch --cov-report=xml:coverage.xml
 
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage.xml
           format: cobertura
@@ -129,7 +129,7 @@ For .NET with `coverlet`:
 
 ```yaml
       - run: dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: TestResults/**/coverage.cobertura.xml
           min-line: 80
@@ -168,7 +168,7 @@ jobs:
           java-version: 21
       - run: ./gradlew test jacocoTestReport
 
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: "**/build/reports/jacoco/test/jacocoTestReport.xml"
           format: jacoco
@@ -213,7 +213,7 @@ jobs:
       - run: npm ci
       - run: npx jest --coverage --coverageReporters=json
 
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/coverage-final.json
           format: istanbul
@@ -254,7 +254,7 @@ jobs:
           go-version: '1.23'
       - run: go test -covermode=count -coverprofile=coverage.out ./...
 
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage.out
           format: gocover
@@ -293,7 +293,7 @@ jobs:
           dotnet-version: '8.0.x'
       - run: dotnet test /p:AltCover=true /p:AltCoverXmlReport=coverage.opencover.xml
 
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: "**/coverage.opencover.xml"
           format: opencover
@@ -318,7 +318,7 @@ Useful when rolling out coverage tracking on an existing codebase: posts the PR 
 
 ```yaml
       - if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
-        uses: steveswinsburg/test-verdict@v0
+        uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/lcov.info
           min-line: 80
@@ -332,14 +332,14 @@ Useful when rolling out coverage tracking on an existing codebase: posts the PR 
 Use distinct `report-id` and `title` values when running `test-verdict` in multiple jobs or steps so each suite maintains its own sticky PR comment without overwriting the others.
 
 ```yaml
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/unit/lcov.info
           report-id: unit-tests
           title: Unit Test Coverage
           min-line: 85
 
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/e2e/lcov.info
           report-id: e2e-tests
@@ -353,7 +353,7 @@ Use distinct `report-id` and `title` values when running `test-verdict` in multi
 Pass multiple globs (or mixed formats) to `files:` in a single step to merge overlapping line hit counts into one combined verdict.
 
 ```yaml
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: |
             reports/unit/lcov.info
@@ -368,7 +368,7 @@ Pass multiple globs (or mixed formats) to `files:` in a single step to merge ove
 Keep PR conversation threads completely clean while still publishing the full breakdown in the GitHub Actions Step Summary and enforcing branch-protection checks.
 
 ```yaml
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/lcov.info
           min-line: 80
@@ -421,7 +421,7 @@ groups:
 Workflow step using `config` and `working-directory`:
 
 ```yaml
-      - uses: steveswinsburg/test-verdict@v0
+      - uses: steveswinsburg/test-verdict@v1
         with:
           working-directory: packages
           config: .test-verdict.yml
@@ -434,7 +434,7 @@ Capture the step outputs (`line-coverage`, `branch-coverage`, `function-coverage
 ```yaml
       - name: Evaluate coverage
         id: verdict
-        uses: steveswinsburg/test-verdict@v0
+        uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/lcov.info
           min-line: 80
@@ -494,7 +494,7 @@ jobs:
           name: coverage-report
           path: coverage
       - if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
-        uses: steveswinsburg/test-verdict@ddf46ad832f0c7201c9595395c99ff41bd62c3d7 # v0.5.2
+        uses: steveswinsburg/test-verdict@dfecc88cdd12c226846a0bcc9261ea745bab63ae # v1.0.0
         with:
           files: coverage/lcov.info
           config: none
@@ -539,7 +539,7 @@ steps:
   - script: npm ci && npx vitest run --coverage --coverage.reporter=lcov
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/lcov.info
       exclude: |
@@ -559,7 +559,7 @@ For .NET (`coverlet` Cobertura XML):
   - script: dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
     displayName: Run .NET tests
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: TestResults/**/coverage.cobertura.xml
       format: cobertura
@@ -574,7 +574,7 @@ For Java / Kotlin (Gradle JaCoCo):
   - script: ./gradlew test jacocoTestReport
     displayName: Run Gradle tests
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: '**/build/reports/jacoco/test/jacocoTestReport.xml'
       format: jacoco
@@ -590,14 +590,14 @@ For Java / Kotlin (Gradle JaCoCo):
 Use distinct `reportId` and `title` values for separate sticky PR comment threads, `enforce: false` for non-blocking rollout, or `comment: false` with `summary: true` to publish only to the Build Summary tab.
 
 ```yaml
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/unit/lcov.info
       reportId: unit-tests
       title: Unit Test Coverage
       minLine: '85'
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/e2e/lcov.info
       reportId: e2e-tests
@@ -614,7 +614,7 @@ Use distinct `reportId` and `title` values for separate sticky PR comment thread
 Reuse the same `.test-verdict.yml` structure shown in [recipe 11](#11-polyglot-monorepo-with-test-verdictyml-and-working-directory) and point `workingDirectory` at your packages folder:
 
 ```yaml
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       workingDirectory: packages
       config: .test-verdict.yml
@@ -625,7 +625,7 @@ Reuse the same `.test-verdict.yml` structure shown in [recipe 11](#11-polyglot-m
 Name the task step (`name: testVerdict`) to consume its output variables in downstream steps (`condition: succeededOrFailed()`), and optionally pass a custom PAT via `token` to post PR comments under a dedicated account instead of the Build Service identity.
 
 ```yaml
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     name: testVerdict
     inputs:
       files: coverage/lcov.info
