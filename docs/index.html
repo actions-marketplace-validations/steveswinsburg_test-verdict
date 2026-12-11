@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test Verdict | Universal Test &amp; Coverage Gate for CI</title>
+  <meta name="description" content="Universal code coverage aggregator, sticky PR decorator, and merge gate for GitHub Actions, Azure Pipelines, and any CI via CLI.">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('color-scheme') ?? 'light dark';
+    } catch {}
+  </script>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-logo" href="#top">
+        <img src="assets/shield.png" alt="" width="32" height="32">
+        <span>Test Verdict</span>
+      </a>
+
+      <div class="header-controls">
+        <nav class="site-nav" aria-label="Primary">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M2 3.5A.75.75 0 0 1 2.75 2.75h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 3.5Zm0 4.5a.75.75 0 0 1 .75-.75h10.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 8Zm0 4.5a.75.75 0 0 1 .75-.75h10.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z"/>
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="#formats">Formats</a></li>
+            <li><a href="#quickstart">Quickstart</a></li>
+            <li><a href="#github-app">GitHub App</a></li>
+            <li><a href="#configurator">Configurator</a></li>
+            <li><a href="#reference">Reference</a></li>
+            <li><a href="#security">Security</a></li>
+            <li><a href="https://github.com/steveswinsburg/test-verdict" rel="noopener noreferrer">GitHub</a></li>
+          </ul>
+        </nav>
+
+        <button class="theme-toggle" type="button" id="theme-toggle">
+          <span class="theme-option theme-option-dark">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+            <span class="visually-hidden">Switch to dark theme</span>
+          </span>
+          <span class="theme-option theme-option-light">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <span class="visually-hidden">Switch to light theme</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="gauge-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+          <h1 id="hero-heading">Universal code coverage gates for every CI pipeline</h1>
+          <p class="lead">
+            Test Verdict auto-detects coverage reports across 6 formats, computes overall and PR diff coverage,
+            posts a sticky pull request summary, and enforces merge gates in GitHub Actions, Azure Pipelines, or any CI via CLI.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#configurator">Configure Test Verdict</a>
+            <a class="btn btn-secondary" href="#quickstart">Quickstart</a>
+            <a class="btn btn-secondary" href="https://github.com/steveswinsburg/test-verdict" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+          <div class="hero-meta">
+            <span><strong>GitHub Action:</strong> <code>steveswinsburg/test-verdict@v1</code></span>
+            <span><strong>Azure Task:</strong> <code>TestVerdict@1</code></span>
+            <span><strong>CLI:</strong> <code>npx test-verdict</code></span>
+          </div>
+        </div>
+
+        <aside class="card preview-card" aria-label="Interactive PR verdict preview">
+          <div class="preview-toolbar">
+            <span class="preview-label">Sticky PR Comment Preview</span>
+            <div class="state-switch" role="group" aria-label="Preview verdict state">
+              <button type="button" data-preview-state="pass" aria-pressed="true">Pass</button>
+              <button type="button" data-preview-state="warn" aria-pressed="false">Warn</button>
+              <button type="button" data-preview-state="fail" aria-pressed="false">Fail</button>
+            </div>
+          </div>
+
+          <div class="verdict-header">
+            <span class="verdict-title">Test Verdict</span>
+            <span class="status-pill" id="preview-badge" data-status="pass">Passed</span>
+          </div>
+
+          <div id="preview-alert" class="verdict-alert" hidden></div>
+
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Coverage summary preview">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Suite</th>
+                  <th scope="col" class="num">Lines</th>
+                  <th scope="col" class="num">Branches</th>
+                  <th scope="col" class="num">Functions</th>
+                  <th scope="col" class="num">PR Diff</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="preview-summary-body">
+                <tr>
+                  <th scope="row">Overall</th>
+                  <td class="num">91.1% (1552/1703)</td>
+                  <td class="num">78.4% (386/492)</td>
+                  <td class="num">96.2% (75/78)</td>
+                  <td class="num">94.4% (34/36)</td>
+                  <td>Pass</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="PR changed files preview">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">PR Changed File</th>
+                  <th scope="col" class="num">Diff Coverage</th>
+                  <th scope="col">Uncovered Lines</th>
+                </tr>
+              </thead>
+              <tbody id="preview-diff-body">
+                <tr>
+                  <th scope="row"><code>src/core/evaluator.ts</code></th>
+                  <td class="num">100.0% (18/18)</td>
+                  <td>-</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>src/core/runner.ts</code></th>
+                  <td class="num">88.9% (16/18)</td>
+                  <td><code>142-143</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="formats" aria-labelledby="formats-heading">
+      <div class="section-header">
+        <span class="eyebrow">Supported Formats</span>
+        <h2 id="formats-heading">One gate across every language and test runner</h2>
+        <p class="lead">
+          Pass one or more report globs (even across mixed formats in the same monorepo). Test Verdict normalizes paths against your repository tree and merges overlapping line hits automatically.
+        </p>
+      </div>
+
+      <div class="format-grid">
+        <article class="card format-card">
+          <div class="format-head">
+            <h3>LCOV</h3>
+            <span class="format-tag">lcov</span>
+          </div>
+          <p class="format-ecosystems">Vitest, Jest, c8, Istanbul, Rust (<code>llvm-cov</code>, <code>tarpaulin</code>), Flutter/Dart, C/C++, Ruby, PHP</p>
+          <p class="format-notes">Tracks lines, branches, functions, and PR diff lines.</p>
+        </article>
+
+        <article class="card format-card">
+          <div class="format-head">
+            <h3>Cobertura XML</h3>
+            <span class="format-tag">cobertura</span>
+          </div>
+          <p class="format-ecosystems">Python (<code>pytest-cov</code>, <code>coverage.py</code>), .NET (<code>coverlet</code>), Go (<code>gocover-cobertura</code>)</p>
+          <p class="format-notes">Tracks lines, branches, and PR diff line + branch coverage.</p>
+        </article>
+
+        <article class="card format-card">
+          <div class="format-head">
+            <h3>JaCoCo XML</h3>
+            <span class="format-tag">jacoco</span>
+          </div>
+          <p class="format-ecosystems">Java, Kotlin, Scala, Groovy (Gradle and Maven multi-module builds)</p>
+          <p class="format-notes">Resolves relative package paths like <code>com/acme/App.java</code> against git tracked files.</p>
+        </article>
+
+        <article class="card format-card">
+          <div class="format-head">
+            <h3>Istanbul / Jest JSON</h3>
+            <span class="format-tag">istanbul</span>
+          </div>
+          <p class="format-ecosystems"><code>coverage-final.json</code> and <code>coverage-summary.json</code></p>
+          <p class="format-notes">Full line, branch, function, and PR diff metrics from <code>coverage-final.json</code>.</p>
+        </article>
+
+        <article class="card format-card">
+          <div class="format-head">
+            <h3>Go Coverprofile</h3>
+            <span class="format-tag">gocover</span>
+          </div>
+          <p class="format-ecosystems">Go native <code>go test -coverprofile=coverage.out ./...</code></p>
+          <p class="format-notes">Strips module import prefixes; safely warns and skips branch/function gates.</p>
+        </article>
+
+        <article class="card format-card">
+          <div class="format-head">
+            <h3>OpenCover XML</h3>
+            <span class="format-tag">opencover</span>
+          </div>
+          <p class="format-ecosystems">.NET (<code>OpenCover</code>, <code>AltCover</code>)</p>
+          <p class="format-notes">Normalizes Windows separators and evaluates lines, branches, and methods.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="quickstart" aria-labelledby="quickstart-heading">
+      <div class="section-header">
+        <span class="eyebrow">Quickstart</span>
+        <h2 id="quickstart-heading">Add Test Verdict in under two minutes</h2>
+        <p class="lead">
+          Choose your CI platform or run the standalone CLI locally. For production repos, see the hardened two-job configuration below.
+        </p>
+      </div>
+
+      <div class="tabs" data-tabs id="quickstart-tabs">
+        <div class="tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Quickstart platforms">
+          <button type="button" role="tab" id="qs-tab-gha" aria-selected="true" focusgroupstart>GitHub Actions</button>
+          <button type="button" role="tab" id="qs-tab-ado" tabindex="-1">Azure Pipelines</button>
+          <button type="button" role="tab" id="qs-tab-cli" tabindex="-1">Standalone CLI</button>
+          <button type="button" role="tab" id="qs-tab-yml" tabindex="-1">Monorepo (.test-verdict.yml)</button>
+        </div>
+
+        <div class="tabpanels">
+          <div role="tabpanel" aria-labelledby="qs-tab-gha">
+            <div class="tab-panel-body">
+              <div class="code-card">
+                <div class="code-card-header">
+                  <span class="code-filename">.github/workflows/coverage.yml</span>
+                  <button type="button" class="copy-btn" data-copy-target="qs-code-gha">Copy</button>
+                </div>
+                <pre class="code-block"><code id="qs-code-gha">name: Coverage Gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci &amp;&amp; npm test -- --coverage
+
+      - if: ${{ !cancelled() &amp;&amp; hashFiles('coverage/lcov.info') != '' }}
+        uses: steveswinsburg/test-verdict@v1
+        with:
+          files: coverage/lcov.info
+          min-line: 80
+          min-diff-line: 90</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="qs-tab-ado" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="code-card">
+                <div class="code-card-header">
+                  <span class="code-filename">azure-pipelines.yml</span>
+                  <button type="button" class="copy-btn" data-copy-target="qs-code-ado">Copy</button>
+                </div>
+                <pre class="code-block"><code id="qs-code-ado">trigger:
+  - main
+
+pr:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 0
+
+  - script: npm ci &amp;&amp; npx vitest run --coverage --coverage.reporter=lcov
+    displayName: Run tests with coverage
+
+  - task: TestVerdict@1
+    inputs:
+      files: coverage/lcov.info
+      minLine: '80'
+      minDiffLine: '90'</code></pre>
+              </div>
+              <p class="format-notes">
+                Grant <strong>Contribute to pull requests: Allow</strong> to your Azure DevOps Build Service account under Project Settings -&gt; Repositories -&gt; Security so the task can post PR comment threads.
+              </p>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="qs-tab-cli" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="code-card">
+                <div class="code-card-header">
+                  <span class="code-filename">terminal</span>
+                  <button type="button" class="copy-btn" data-copy-target="qs-code-cli">Copy</button>
+                </div>
+                <pre class="code-block"><code id="qs-code-cli">npx test-verdict \
+  --files coverage/lcov.info \
+  --files "**/jacocoTestReport.xml" \
+  --min-line 80 \
+  --min-diff-line 90 \
+  --diff-base origin/main \
+  --markdown</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="qs-tab-yml" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="code-card">
+                <div class="code-card-header">
+                  <span class="code-filename">.test-verdict.yml</span>
+                  <button type="button" class="copy-btn" data-copy-target="qs-code-yml">Copy</button>
+                </div>
+                <pre class="code-block"><code id="qs-code-yml">title: Monorepo Coverage
+exclude:
+  - "**/*.generated.*"
+  - "**/__tests__/**"
+thresholds:
+  min-line: 80
+  min-diff-line: 85
+groups:
+  - name: backend-java
+    files:
+      - "services/api/**/jacocoTestReport.xml"
+    thresholds:
+      min-line: 85
+      min-branch: 75
+  - name: frontend-web
+    files:
+      - "apps/web/coverage/lcov.info"
+    thresholds:
+      min-line: 80</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="github-app" aria-labelledby="github-app-heading">
+      <div class="section-header">
+        <span class="eyebrow">Public GitHub App</span>
+        <h2 id="github-app-heading">Post as test-verdict-bot with zero stored secrets</h2>
+        <p class="lead">
+          Install the hosted Test Verdict GitHub App once on your repositories or organization, then swap <code>pull-requests: write</code> for <code>id-token: write</code>. No private keys, repository secrets, or custom <code>app-url</code> inputs are required.
+        </p>
+      </div>
+
+      <div class="tab-panel-body">
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/apps/test-verdict-bot/installations/new" rel="noopener noreferrer">Install Test Verdict App</a>
+          <a class="btn btn-secondary" href="https://github.com/apps/test-verdict-bot" rel="noopener noreferrer">View App Page</a>
+        </div>
+
+        <div class="format-grid">
+          <article class="card format-card">
+            <h3>1. Install the GitHub App</h3>
+            <p class="format-ecosystems">
+              Choose the repositories or organization where you want Test Verdict to post. The <strong>Test Verdict Bot</strong> app requests only <strong>Pull requests: Read and write</strong> (plus GitHub's mandatory read-only <strong>Metadata</strong>) and never asks for write access to source code.
+            </p>
+          </article>
+
+          <article class="card format-card">
+            <h3>2. Swap one permission line</h3>
+            <p class="format-ecosystems">
+              Grant <code>id-token: write</code> instead of <code>pull-requests: write</code>. Everything else stays identical, and on untrusted fork PRs or repos without the app installed, Test Verdict degrades cleanly to the Job Step Summary and exit-code gating.
+            </p>
+          </article>
+        </div>
+
+        <div class="code-card">
+          <div class="code-card-header">
+            <span class="code-filename">.github/workflows/coverage.yml</span>
+            <button type="button" class="copy-btn" data-copy-target="app-code-gha">Copy</button>
+          </div>
+          <pre class="code-block"><code id="app-code-gha">name: Coverage Gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci &amp;&amp; npm test -- --coverage
+
+      - if: ${{ !cancelled() &amp;&amp; hashFiles('coverage/lcov.info') != '' }}
+        uses: steveswinsburg/test-verdict@v1
+        with:
+          files: coverage/lcov.info
+          min-line: 80
+          min-diff-line: 90</code></pre>
+        </div>
+
+        <p class="format-notes">
+          How the token flow works: the Action requests a signed GitHub Actions OIDC JWT (<code>core.getIDToken</code>), exchanges it via the Cloudflare Worker broker (<code>https://test-verdict-app.steve-swinsburg.workers.dev</code>) for a single-repo <code>pull_requests: write</code> token, masks it with <code>core.setSecret</code>, and immediately revokes it (<code>DELETE /installation/token</code>) when the step finishes. In a hardened two-job workflow, only the <code>verdict</code> job needs <code>id-token: write</code> while the <code>test</code> job keeps <code>contents: read</code>.
+        </p>
+      </div>
+    </section>
+
+    <section id="configurator" aria-labelledby="configurator-heading">
+      <div class="section-header">
+        <span class="eyebrow">Interactive Configurator</span>
+        <h2 id="configurator-heading">Build your workflow or config file</h2>
+        <p class="lead">
+          Pick your platform, coverage ecosystem, thresholds, and hardening options to generate a ready-to-paste snippet.
+        </p>
+      </div>
+
+      <div class="configurator-grid">
+        <form class="card config-form" id="config-form">
+          <fieldset class="config-group">
+            <legend>1. Platform &amp; Ecosystem Preset</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="cfg-platform">Target platform</label>
+                <select id="cfg-platform" name="platform">
+                  <option value="gha-hardened">GitHub Actions (2-Job Hardened)</option>
+                  <option value="gha-single">GitHub Actions (Single Job)</option>
+                  <option value="ado">Azure Pipelines (TestVerdict@1)</option>
+                  <option value="cli">Standalone CLI (npx test-verdict)</option>
+                  <option value="yml">Config File (.test-verdict.yml)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="cfg-preset">Test runner / format preset</label>
+                <select id="cfg-preset" name="preset">
+                  <option value="vitest">TypeScript / Vitest (LCOV)</option>
+                  <option value="jest-json">TypeScript / Jest (Istanbul JSON)</option>
+                  <option value="python">Python pytest-cov (Cobertura)</option>
+                  <option value="dotnet-cobertura">.NET Coverlet (Cobertura)</option>
+                  <option value="java-gradle">Java / Kotlin Gradle (JaCoCo)</option>
+                  <option value="go">Go test (coverprofile)</option>
+                  <option value="dotnet-opencover">.NET AltCover / OpenCover</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <div class="field">
+                <label for="cfg-files">Coverage report glob(s)</label>
+                <input id="cfg-files" name="files" type="text" class="mono" value="coverage/lcov.info">
+              </div>
+
+              <div class="field">
+                <label for="cfg-format">Format override</label>
+                <select id="cfg-format" name="format">
+                  <option value="auto">auto (detect)</option>
+                  <option value="lcov">lcov</option>
+                  <option value="cobertura">cobertura</option>
+                  <option value="jacoco">jacoco</option>
+                  <option value="istanbul">istanbul</option>
+                  <option value="gocover">gocover</option>
+                  <option value="opencover">opencover</option>
+                </select>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="config-group">
+            <legend>2. Coverage Thresholds (%)</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="cfg-min-line">min-line</label>
+                <input id="cfg-min-line" name="minLine" type="number" min="0" max="100" step="1" value="80" placeholder="unset">
+              </div>
+              <div class="field">
+                <label for="cfg-min-branch">min-branch</label>
+                <input id="cfg-min-branch" name="minBranch" type="number" min="0" max="100" step="1" value="" placeholder="unset">
+              </div>
+              <div class="field">
+                <label for="cfg-min-function">min-function</label>
+                <input id="cfg-min-function" name="minFunction" type="number" min="0" max="100" step="1" value="" placeholder="unset">
+              </div>
+              <div class="field">
+                <label for="cfg-min-diff-line">min-diff-line</label>
+                <input id="cfg-min-diff-line" name="minDiffLine" type="number" min="0" max="100" step="1" value="90" placeholder="unset">
+              </div>
+              <div class="field">
+                <label for="cfg-min-diff-branch">min-diff-branch</label>
+                <input id="cfg-min-diff-branch" name="minDiffBranch" type="number" min="0" max="100" step="1" value="" placeholder="unset">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="config-group">
+            <legend>3. Filters &amp; Labels</legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="cfg-include">include glob(s) (0% on missing diff files)</label>
+                <input id="cfg-include" name="include" type="text" class="mono" value="src/**/*.ts" placeholder="e.g. src/**/*.ts">
+              </div>
+              <div class="field">
+                <label for="cfg-exclude">exclude glob(s)</label>
+                <input id="cfg-exclude" name="exclude" type="text" class="mono" value="**/*.test.ts, **/*.generated.ts" placeholder="e.g. tests/**">
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <div class="field">
+                <label for="cfg-title">Report title</label>
+                <input id="cfg-title" name="title" type="text" value="Test Verdict">
+              </div>
+              <div class="field">
+                <label for="cfg-report-id">Sticky report-id</label>
+                <input id="cfg-report-id" name="reportId" type="text" class="mono" value="default">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="config-group">
+            <legend>4. Gate &amp; Hardening Options</legend>
+            <div class="toggle-grid">
+              <label class="checkbox-row">
+                <input id="cfg-enforce" name="enforce" type="checkbox" checked>
+                <span><code>enforce</code> (fail check on breach)</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="cfg-fail-on-empty" name="failOnEmpty" type="checkbox" checked>
+                <span><code>fail-on-empty</code> (fail on missing reports)</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="cfg-comment" name="comment" type="checkbox" checked>
+                <span>Post sticky PR comment</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="cfg-ignore-repo-config" name="ignoreRepoConfig" type="checkbox" checked>
+                <span><code>config: none</code> (ignore PR YAML)</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="cfg-pin-sha" name="pinSha" type="checkbox" checked>
+                <span>Pin GitHub Action by commit SHA</span>
+              </label>
+              <label class="checkbox-row">
+                <input id="cfg-use-github-app" name="useGithubApp" type="checkbox">
+                <span>Use <code>test-verdict-bot</code> App (<code>id-token: write</code>)</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div>
+            <button type="button" class="btn btn-secondary btn-sm" id="cfg-reset">Reset to recommended defaults</button>
+          </div>
+        </form>
+
+        <div class="config-output-sticky">
+          <div class="code-card">
+            <div class="code-card-header">
+              <span class="code-filename" id="cfg-output-filename">.github/workflows/coverage.yml</span>
+              <button type="button" class="copy-btn" data-copy-target="cfg-output-code">Copy</button>
+            </div>
+            <pre class="code-block"><code id="cfg-output-code"></code></pre>
+          </div>
+          <div class="config-notes" id="cfg-output-note"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="reference" aria-labelledby="reference-heading">
+      <div class="section-header">
+        <span class="eyebrow">Reference</span>
+        <h2 id="reference-heading">All inputs, outputs, flags, and config keys</h2>
+        <p class="lead">
+          Complete reference across the GitHub Action, Azure Pipelines task, standalone CLI, and optional <code>.test-verdict.yml</code> file.
+        </p>
+      </div>
+
+      <div class="tabs" data-tabs id="reference-tabs">
+        <div class="tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Configuration reference platforms">
+          <button type="button" role="tab" id="ref-tab-gha" aria-selected="true" focusgroupstart>GitHub Action</button>
+          <button type="button" role="tab" id="ref-tab-ado" tabindex="-1">Azure Pipelines</button>
+          <button type="button" role="tab" id="ref-tab-cli" tabindex="-1">Standalone CLI</button>
+          <button type="button" role="tab" id="ref-tab-yml" tabindex="-1">.test-verdict.yml</button>
+        </div>
+
+        <div class="tabpanels">
+          <div role="tabpanel" aria-labelledby="ref-tab-gha">
+            <div class="tab-panel-body">
+              <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="gha-inputs-caption">
+                <table class="data-table ref-table ref-table-3col">
+                  <caption id="gha-inputs-caption">GitHub Action Inputs (<code>action.yml</code>)</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Input</th>
+                      <th scope="col">Default</th>
+                      <th scope="col">Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><th scope="row"><code>files</code></th><td><code>-</code></td><td>Newline or comma-separated coverage report globs.</td></tr>
+                    <tr><th scope="row"><code>format</code></th><td><code>auto</code></td><td>Report format override: <code>auto</code>, <code>lcov</code>, <code>cobertura</code>, <code>jacoco</code>, <code>istanbul</code>, <code>gocover</code>, or <code>opencover</code>.</td></tr>
+                    <tr><th scope="row"><code>config</code></th><td><code>.test-verdict.yml</code></td><td>Path to optional YAML config file, or <code>none</code> / <code>false</code> to disable config loading.</td></tr>
+                    <tr><th scope="row"><code>include</code></th><td><code>-</code></td><td>Source path inclusion globs. Changed files matching <code>include</code> but absent from reports count as 0% diff coverage.</td></tr>
+                    <tr><th scope="row"><code>exclude</code></th><td><code>-</code></td><td>Newline or comma-separated source path exclusion globs.</td></tr>
+                    <tr><th scope="row"><code>report-id</code></th><td><code>default</code></td><td>Unique identifier for sticky PR comments when running multiple steps or suites.</td></tr>
+                    <tr><th scope="row"><code>title</code></th><td><code>Test Verdict</code></td><td>Heading shown at the top of PR comments and Job Step Summaries.</td></tr>
+                    <tr><th scope="row"><code>min-line</code></th><td><code>-</code></td><td>Minimum overall line coverage percentage (0-100).</td></tr>
+                    <tr><th scope="row"><code>min-branch</code></th><td><code>-</code></td><td>Minimum overall branch coverage percentage (0-100).</td></tr>
+                    <tr><th scope="row"><code>min-function</code></th><td><code>-</code></td><td>Minimum overall function coverage percentage (0-100).</td></tr>
+                    <tr><th scope="row"><code>min-diff-line</code></th><td><code>-</code></td><td>Minimum PR diff (changed lines) coverage percentage (0-100).</td></tr>
+                    <tr><th scope="row"><code>min-diff-branch</code></th><td><code>-</code></td><td>Minimum PR diff branch coverage percentage (0-100).</td></tr>
+                    <tr><th scope="row"><code>enforce</code></th><td><code>true</code></td><td>Fail the check when configured coverage thresholds are breached.</td></tr>
+                    <tr><th scope="row"><code>fail-on-empty</code></th><td><code>true</code></td><td>Fail when no report files match or parsed reports contain no measured source files.</td></tr>
+                    <tr><th scope="row"><code>comment</code></th><td><code>true</code></td><td>Post or update a sticky PR comment with coverage results.</td></tr>
+                    <tr><th scope="row"><code>step-summary</code></th><td><code>true</code></td><td>Write the full coverage breakdown to the GitHub Job Step Summary.</td></tr>
+                    <tr><th scope="row"><code>github-token</code></th><td><code>${{ github.token }}</code></td><td>Token used to read PR changed lines and post PR comments.</td></tr>
+                    <tr><th scope="row"><code>app-url</code></th><td><code>https://test-verdict-app.steve-swinsburg.workers.dev</code></td><td>HTTPS URL of the Test Verdict GitHub App OIDC token broker (Cloudflare Worker).</td></tr>
+                    <tr><th scope="row"><code>use-app</code></th><td><code>auto</code></td><td>Use GitHub App OIDC token exchange when <code>app-url</code> is set: <code>auto</code>, <code>true</code>, or <code>false</code>.</td></tr>
+                    <tr><th scope="row"><code>working-directory</code></th><td><code>.</code></td><td>Working directory containing the repository and coverage reports.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="gha-outputs-caption">
+                <table class="data-table ref-table ref-table-2col">
+                  <caption id="gha-outputs-caption">GitHub Action Outputs</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Output</th>
+                      <th scope="col">Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><th scope="row"><code>line-coverage</code></th><td>Overall line coverage percentage, or empty if unavailable.</td></tr>
+                    <tr><th scope="row"><code>branch-coverage</code></th><td>Overall branch coverage percentage, or empty if unavailable.</td></tr>
+                    <tr><th scope="row"><code>function-coverage</code></th><td>Overall function coverage percentage, or empty if unavailable.</td></tr>
+                    <tr><th scope="row"><code>diff-coverage</code></th><td>PR diff line coverage percentage, or empty if unavailable.</td></tr>
+                    <tr><th scope="row"><code>passed</code></th><td><code>"true"</code> or <code>"false"</code>.</td></tr>
+                    <tr><th scope="row"><code>summary-json</code></th><td>JSON payload summarizing overall metrics, groups, violations, and warnings.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="ref-tab-ado" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ado-inputs-caption">
+                <table class="data-table ref-table ref-table-3col">
+                  <caption id="ado-inputs-caption">Azure Pipelines Task Inputs (<code>TestVerdict@1</code>)</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Input</th>
+                      <th scope="col">Default</th>
+                      <th scope="col">Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><th scope="row"><code>files</code></th><td><code>-</code></td><td>Newline or comma-separated coverage report globs.</td></tr>
+                    <tr><th scope="row"><code>format</code></th><td><code>auto</code></td><td>Report format override: <code>auto</code>, <code>lcov</code>, <code>cobertura</code>, <code>jacoco</code>, <code>istanbul</code>, <code>gocover</code>, or <code>opencover</code>.</td></tr>
+                    <tr><th scope="row"><code>config</code></th><td><code>.test-verdict.yml</code></td><td>Path to optional YAML config file (or <code>none</code> / <code>false</code>).</td></tr>
+                    <tr><th scope="row"><code>exclude</code></th><td><code>-</code></td><td>Newline or comma-separated source path exclusion globs.</td></tr>
+                    <tr><th scope="row"><code>minLine</code></th><td><code>-</code></td><td>Minimum overall line coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>minBranch</code></th><td><code>-</code></td><td>Minimum overall branch coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>minFunction</code></th><td><code>-</code></td><td>Minimum overall function coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>minDiffLine</code></th><td><code>-</code></td><td>Minimum PR changed-lines coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>minDiffBranch</code></th><td><code>-</code></td><td>Minimum PR changed-lines branch coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>diffBase</code></th><td><code>-</code></td><td>Optional git ref to diff against (defaults to <code>System.PullRequest.TargetBranch</code>).</td></tr>
+                    <tr><th scope="row"><code>enforce</code></th><td><code>true</code></td><td>Fail the task when thresholds are breached.</td></tr>
+                    <tr><th scope="row"><code>failOnEmpty</code></th><td><code>true</code></td><td>Fail if no coverage files match <code>files</code>.</td></tr>
+                    <tr><th scope="row"><code>comment</code></th><td><code>true</code></td><td>Post or update sticky PR comment thread (<code>active</code> on fail, <code>closed</code> on pass).</td></tr>
+                    <tr><th scope="row"><code>summary</code></th><td><code>true</code></td><td>Upload full coverage breakdown to the Build Summary tab.</td></tr>
+                    <tr><th scope="row"><code>title</code></th><td><code>Test Verdict</code></td><td>Heading for PR comments and Build Summaries.</td></tr>
+                    <tr><th scope="row"><code>reportId</code></th><td><code>default</code></td><td>Identifier for sticky PR comments across multiple steps.</td></tr>
+                    <tr><th scope="row"><code>token</code></th><td><code>-</code></td><td>Optional PAT/OAuth token override (defaults to <code>SystemVssConnection</code>).</td></tr>
+                    <tr><th scope="row"><code>workingDirectory</code></th><td><code>$(Build.SourcesDirectory)</code></td><td>Working directory containing the repository and coverage reports.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="ado-outputs-caption">
+                <table class="data-table ref-table ref-table-2col">
+                  <caption id="ado-outputs-caption">Azure Pipelines Output Variables</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Output Variable</th>
+                      <th scope="col">Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><th scope="row"><code>lineCoverage</code></th><td>Overall line coverage percentage (empty if unavailable).</td></tr>
+                    <tr><th scope="row"><code>branchCoverage</code></th><td>Overall branch coverage percentage (empty if unavailable).</td></tr>
+                    <tr><th scope="row"><code>functionCoverage</code></th><td>Overall function coverage percentage (empty if unavailable).</td></tr>
+                    <tr><th scope="row"><code>diffCoverage</code></th><td>PR diff line coverage percentage (empty if unavailable).</td></tr>
+                    <tr><th scope="row"><code>passed</code></th><td><code>"true"</code> or <code>"false"</code>.</td></tr>
+                    <tr><th scope="row"><code>summaryJson</code></th><td>Escaped JSON summary payload.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="ref-tab-cli" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cli-flags-caption">
+                <table class="data-table ref-table ref-table-cli">
+                  <caption id="cli-flags-caption">Standalone CLI Flags (<code>npx test-verdict</code>)</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Option</th>
+                      <th scope="col">Default</th>
+                      <th scope="col">Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><th scope="row"><code>-f, --files &lt;glob&gt;</code></th><td><code>-</code></td><td>Coverage report glob pattern (repeatable).</td></tr>
+                    <tr><th scope="row"><code>--format &lt;fmt&gt;</code></th><td><code>auto</code></td><td><code>auto</code>, <code>lcov</code>, <code>cobertura</code>, <code>jacoco</code>, <code>istanbul</code>, <code>gocover</code>, or <code>opencover</code>.</td></tr>
+                    <tr><th scope="row"><code>-c, --config &lt;path&gt;</code></th><td><code>.test-verdict.yml</code></td><td>Path to YAML config, or <code>none</code> / <code>false</code> to disable.</td></tr>
+                    <tr><th scope="row"><code>--no-config</code></th><td><code>false</code></td><td>Disable auto-loading <code>.test-verdict.yml</code>.</td></tr>
+                    <tr><th scope="row"><code>--include &lt;glob&gt;</code></th><td><code>-</code></td><td>Source glob to include (repeatable; unmeasured diff files count as 0%).</td></tr>
+                    <tr><th scope="row"><code>-e, --exclude &lt;glob&gt;</code></th><td><code>-</code></td><td>Source glob to exclude (repeatable).</td></tr>
+                    <tr><th scope="row"><code>--report-id &lt;id&gt;</code></th><td><code>default</code></td><td>Sticky comment report ID included in Markdown output.</td></tr>
+                    <tr><th scope="row"><code>--title &lt;text&gt;</code></th><td><code>Test Verdict</code></td><td>Report title.</td></tr>
+                    <tr><th scope="row"><code>--min-line &lt;pct&gt;</code></th><td><code>-</code></td><td>Minimum overall line coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>--min-branch &lt;pct&gt;</code></th><td><code>-</code></td><td>Minimum overall branch coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>--min-function &lt;pct&gt;</code></th><td><code>-</code></td><td>Minimum overall function coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>--min-diff-line &lt;pct&gt;</code></th><td><code>-</code></td><td>Minimum PR/git diff line coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>--min-diff-branch &lt;pct&gt;</code></th><td><code>-</code></td><td>Minimum PR/git diff branch coverage % (0-100).</td></tr>
+                    <tr><th scope="row"><code>--diff-base &lt;ref&gt;</code></th><td><code>-</code></td><td>Git ref to diff against (for example <code>origin/main</code> or <code>HEAD~1</code>).</td></tr>
+                    <tr><th scope="row"><code>--working-dir &lt;dir&gt;</code></th><td><code>.</code></td><td>Working directory.</td></tr>
+                    <tr><th scope="row"><code>--enforce</code> / <code>--no-enforce</code></th><td><code>true</code></td><td>Exit non-zero on threshold breach (use <code>--no-enforce</code> to warn only).</td></tr>
+                    <tr><th scope="row"><code>--fail-on-empty</code> / <code>--no-fail-on-empty</code></th><td><code>true</code></td><td>Fail when no reports match or contain no measured files.</td></tr>
+                    <tr><th scope="row"><code>--markdown</code> / <code>--json</code></th><td><code>text</code></td><td>Print full Markdown report or machine-readable JSON summary to stdout.</td></tr>
+                    <tr><th scope="row"><code>-h, --help</code> / <code>-v, --version</code></th><td><code>-</code></td><td>Show CLI help or installed version.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="ref-tab-yml" hidden="until-found">
+            <div class="tab-panel-body">
+              <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="yml-keys-caption">
+                <table class="data-table ref-table ref-table-2col">
+                  <caption id="yml-keys-caption">Configuration File Keys (<code>.test-verdict.yml</code>)</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Key</th>
+                      <th scope="col">Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><th scope="row"><code>title</code></th><td>Report heading for PR comments and summaries (default: <code>Test Verdict</code>).</td></tr>
+                    <tr><th scope="row"><code>report-id</code> / <code>reportId</code></th><td>Sticky comment identifier (default: <code>default</code>).</td></tr>
+                    <tr><th scope="row"><code>files</code></th><td>Glob string or array of globs when not using named <code>groups</code>.</td></tr>
+                    <tr><th scope="row"><code>format</code></th><td>Global format override (<code>auto</code>, <code>lcov</code>, <code>cobertura</code>, <code>jacoco</code>, <code>istanbul</code>, <code>gocover</code>, or <code>opencover</code>).</td></tr>
+                    <tr><th scope="row"><code>include</code> / <code>exclude</code></th><td>Source path globs applied globally (group <code>exclude</code> values append to global <code>exclude</code>).</td></tr>
+                    <tr><th scope="row"><code>thresholds</code></th><td>Object with <code>min-line</code>, <code>min-branch</code>, <code>min-function</code>, <code>min-diff-line</code>, and <code>min-diff-branch</code> (camelCase also accepted).</td></tr>
+                    <tr><th scope="row"><code>enforce</code> / <code>fail-on-empty</code></th><td>Booleans controlling whether threshold breaches or empty reports fail the run.</td></tr>
+                    <tr><th scope="row"><code>groups</code></th><td>Array of suite objects (<code>name</code>, <code>files</code>, optional <code>format</code>, <code>include</code>, <code>exclude</code>, <code>thresholds</code>). Note: caller thresholds passed via workflow inputs act as a strict floor so PR edits cannot weaken org gates.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="security" class="accordion" aria-labelledby="security-heading">
+      <div class="section-header">
+        <span class="eyebrow">Security &amp; Troubleshooting</span>
+        <h2 id="security-heading">Hardening checklists and common pitfalls</h2>
+      </div>
+
+      <details open>
+        <summary>Isolate pull-requests: write in a separate publish job</summary>
+        <div class="accordion-body">
+          <p>
+            Avoid granting <code>pull-requests: write</code> to the same job that runs <code>npm ci</code>, <code>yarn install</code>, or unit tests. Run tests in a job with <code>permissions: contents: read</code> and <code>persist-credentials: false</code> on <code>actions/checkout</code>, upload <code>coverage/lcov.info</code> as an artifact, and evaluate Test Verdict in a second job that alone holds <code>pull-requests: write</code>.
+          </p>
+          <p>
+            LCOV, Istanbul, and Cobertura work in the publish job without checking out the repository. For JaCoCo XML reports, add <code>actions/checkout</code> with <code>persist-credentials: false</code> in the publish job so relative package paths resolve against tracked files.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>Pin by commit SHA and disable PR-controlled config (config: none)</summary>
+        <div class="accordion-body">
+          <p>
+            In high-security or private repositories, pin <code>steveswinsburg/test-verdict@&lt;full-commit-sha&gt;</code> instead of a mutable major tag.
+          </p>
+          <p>
+            Pass <code>config: none</code> in your workflow when you want to prevent a pull request branch from introducing a <code>.test-verdict.yml</code> that excludes files or alters settings. Even when an explicit config file is used, workflow-level thresholds act as a strict floor.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>Guard against missing coverage reports after an early test crash</summary>
+        <div class="accordion-body">
+          <p>
+            When running Test Verdict unconditionally with <code>if: ${{ !cancelled() }}</code>, a compile error or crashed test run that never produces <code>coverage/lcov.info</code> triggers a second red step. Use <code>if: ${{ !cancelled() &amp;&amp; hashFiles('coverage/lcov.info') != '' }}</code> so Test Verdict only runs when a report exists.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>Vitest tips: raw source globbing (1/1 inflation), coverage-v8 pinning, and ignores</summary>
+        <div class="accordion-body">
+          <p>
+            If tests read source files using Vite's <code>import.meta.glob(..., { query: '?raw' })</code>, Vitest/V8 instruments untouched multi-line files as single-line modules (<code>1/1</code> covered), artificially inflating coverage. Read source files with <code>node:fs</code> instead. Test Verdict also emits a <code>SUSPICIOUS_SINGLE_LINE_COVERAGE</code> warning if it detects multi-line files on disk reporting <code>1/1</code> covered.
+          </p>
+          <p>
+            Also pin <code>@vitest/coverage-v8</code> to the exact same version as <code>vitest</code>, and add <code>coverage/</code> to both <code>.gitignore</code> and ESLint <code>ignores</code>.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>Custom PR comment bot name and avatar</summary>
+        <div class="accordion-body">
+          <p>
+            By default, comments posted with <code>GITHUB_TOKEN</code> appear under <code>github-actions</code> Bot:
+          </p>
+          <div class="screenshot-frame">
+            <img src="assets/pr-comment.png" alt="Default PR comment posted by github-actions Bot showing Test Verdict coverage summary" width="1200" height="401" loading="lazy">
+          </div>
+          <p>
+            To post as <code>test-verdict-bot</code> with zero stored secrets, install the hosted <a href="https://github.com/apps/test-verdict-bot" rel="noopener noreferrer">Test Verdict GitHub App</a> on your repository and grant <code>id-token: write</code> in your workflow. You can also self-host the Cloudflare Worker token broker from <a href="https://github.com/steveswinsburg/test-verdict/blob/main/worker/README.md" rel="noopener noreferrer">worker/README.md</a>, or mint tokens manually with <code>actions/create-github-app-token</code> as shown in <a href="https://github.com/steveswinsburg/test-verdict/blob/main/CUSTOM_BOT.md" rel="noopener noreferrer">CUSTOM_BOT.md</a>.
+          </p>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Test Verdict (MIT License). Made for reliable CI coverage gates.</p>
+      <ul class="footer-links">
+        <li><a href="https://github.com/steveswinsburg/test-verdict" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href="https://www.npmjs.com/package/test-verdict" rel="noopener noreferrer">npm package</a></li>
+        <li><a href="https://github.com/steveswinsburg/test-verdict/blob/main/EXAMPLES.md" rel="noopener noreferrer">Examples</a></li>
+        <li><a href="https://github.com/steveswinsburg/test-verdict/blob/main/AZURE_PIPELINES.md" rel="noopener noreferrer">Azure Pipelines</a></li>
+        <li><a href="https://github.com/steveswinsburg/test-verdict/blob/main/CUSTOM_BOT.md" rel="noopener noreferrer">Custom Bot</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <span class="visually-hidden" aria-live="polite" id="live-status"></span>
+</body>
+</html>

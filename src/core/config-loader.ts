@@ -15,16 +15,49 @@ function parseFormat(value: unknown): FormatId | 'auto' | undefined {
   return s as FormatId | 'auto';
 }
 
+/**
+ * Split a list of glob patterns on newlines or commas outside `{...}` brace groups,
+ * so brace expansions like `{ts,tsx}` remain intact.
+ */
+export function parseGlobList(raw: string): string[] {
+  const out: string[] = [];
+  let buf = '';
+  let depth = 0;
+
+  for (const ch of raw) {
+    if (ch === '\r') continue;
+    if (ch === '\n') {
+      const part = buf.trim();
+      if (part) out.push(part);
+      buf = '';
+      depth = 0;
+      continue;
+    }
+    if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1;
+    } else if (ch === ',' && depth === 0) {
+      const part = buf.trim();
+      if (part) out.push(part);
+      buf = '';
+      continue;
+    }
+    buf += ch;
+  }
+
+  const tail = buf.trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
 function parseStringArray(value: unknown): string[] | undefined {
   if (value === undefined) return undefined;
   if (Array.isArray(value)) {
     return value.map((item) => String(item).trim()).filter(Boolean);
   }
   if (typeof value === 'string') {
-    return value
-      .split(/[\r\n,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    return parseGlobList(value);
   }
   throw new Error('Expected string or array of strings in config');
 }

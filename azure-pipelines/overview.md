@@ -22,7 +22,7 @@ steps:
   - script: ./gradlew test jacocoTestReport
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: '**/build/reports/jacoco/test/jacocoTestReport.xml'
       minLine: '80'
@@ -41,7 +41,7 @@ steps:
   - script: dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: TestResults/**/coverage.cobertura.xml
       minLine: '80'
@@ -58,7 +58,7 @@ steps:
   - script: npm ci && npm test -- --coverage
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/lcov.info
       minLine: '80'

@@ -18,7 +18,7 @@ Copy-pasteable GitHub Actions workflows, Azure Pipelines YAML, and standalone CL
   - [10. Job Step Summary Only (No PR Comments)](#10-job-step-summary-only-no-pr-comments)
   - [11. Polyglot Monorepo with `.test-verdict.yml` and `working-directory`](#11-polyglot-monorepo-with-test-verdictyml-and-working-directory)
   - [12. Using Action Outputs in Downstream Steps](#12-using-action-outputs-in-downstream-steps)
-  - [13. Locked-Down Org Gate (`config: none`, `include`, `persist-credentials: false`)](#13-locked-down-org-gate-config-none-include-persist-credentials-false)
+  - [13. Locked-Down Org Gate (Separate Publish Job, `config: none`, SHA Pin)](#13-locked-down-org-gate-separate-publish-job-config-none-sha-pin)
 - [Azure Pipelines Recipes](#azure-pipelines-recipes)
   - [14. Azure Pipelines - LCOV (TypeScript / Vitest)](#14-azure-pipelines---lcov-typescript--vitest)
   - [15. Azure Pipelines - .NET (Cobertura / OpenCover) & Java (JaCoCo)](#15-azure-pipelines---net-cobertura--opencover--java-jacoco)
@@ -35,7 +35,10 @@ Copy-pasteable GitHub Actions workflows, Azure Pipelines YAML, and standalone CL
 
 Auto-detects `coverage/lcov.info`, excludes generated/test files, and enforces overall line, branch, function, and PR diff line thresholds.
 
-> **Tip for newly added files:** Enable `coverage.all: true` in Vitest/Jest or pass `include: src/**/*.ts` so newly added untested files absent from `lcov.info` are still counted as `0%` covered in PR diff coverage.
+> **Vitest tips:**
+> - **Newly added files:** Enable `coverage.all: true` in Vitest/Jest or pass `include: src/**/*.ts` so newly added untested files absent from `lcov.info` are still counted as `0%` covered in PR diff coverage.
+> - **Match versions and ignore output:** Pin `@vitest/coverage-v8` to the exact same version as `vitest` to avoid version-mismatch warnings, and add `coverage/` to `.gitignore` and ESLint `ignores`.
+> - **Avoid raw source globbing in tests:** Reading source files with Vite's `import.meta.glob(..., { query: '?raw' })` causes Vitest/V8 to instrument untouched multi-line source files as `1/1` line covered, inflating coverage. Read source files with `node:fs` instead (`test-verdict` also emits a warning when it detects this pattern).
 
 ```yaml
 name: Coverage (LCOV)
@@ -52,6 +55,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -59,7 +64,8 @@ jobs:
       - run: npm ci
       - run: npx vitest run --coverage --coverage.reporter=lcov
 
-      - uses: steveswinsburg/test-verdict@v1
+      - if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
+        uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/lcov.info
           exclude: |
@@ -308,10 +314,11 @@ npx test-verdict -f "**/coverage.opencover.xml" --format opencover --exclude "**
 
 ### 7. Warn-Only Mode (Non-Blocking Rollout)
 
-Useful when rolling out coverage tracking on an existing codebase: posts the PR comment and warnings without failing the workflow check (`enforce: false`), and ignores missing reports (`fail-on-empty: false`).
+Useful when rolling out coverage tracking on an existing codebase: posts the PR comment and warnings without failing the workflow check (`enforce: false`), and ignores missing reports (`fail-on-empty: false`). Guarding with `hashFiles('coverage/lcov.info') != ''` also avoids adding a second red step if tests fail before writing a report.
 
 ```yaml
-      - uses: steveswinsburg/test-verdict@v1
+      - if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
+        uses: steveswinsburg/test-verdict@v1
         with:
           files: coverage/lcov.info
           min-line: 80
@@ -444,18 +451,50 @@ Capture the step outputs (`line-coverage`, `branch-coverage`, `function-coverage
           echo '${{ steps.verdict.outputs.summary-json }}' | jq '.overall.summary'
 ```
 
-### 13. Locked-Down Org Gate (`config: none`, `include`, `persist-credentials: false`)
+### 13. Locked-Down Org Gate (Separate Publish Job, `config: none`, SHA Pin)
 
-Prevent PR branches from altering coverage rules via `.test-verdict.yml`, ensure newly added untested source files count as `0%` diff coverage, and avoid leaving checkout tokens on disk:
+Isolate `pull-requests: write` into a separate `verdict` job so dependency install scripts, lint, and tests only hold `contents: read`. Pass `persist-credentials: false` to `actions/checkout`, disable repo-committed `.test-verdict.yml` via `config: none`, ensure newly added untested source files count as `0%` diff coverage via `include`, and pin the action by commit SHA:
 
 ```yaml
+name: Coverage Gate (Hardened)
+
+on:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
       - run: npm ci && npx vitest run --coverage --coverage.reporter=lcov
+      - if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/lcov.info
+          retention-days: 1
 
-      - uses: steveswinsburg/test-verdict@v1
+  verdict:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage
+      - if: ${{ !cancelled() && hashFiles('coverage/lcov.info') != '' }}
+        uses: steveswinsburg/test-verdict@dfecc88cdd12c226846a0bcc9261ea745bab63ae # v1.0.0
         with:
           files: coverage/lcov.info
           config: none
@@ -466,6 +505,8 @@ Prevent PR branches from altering coverage rules via `.test-verdict.yml`, ensure
           min-line: 80
           min-diff-line: 90
 ```
+
+> **Note for JaCoCo reports:** JaCoCo XML reports often omit root prefixes (such as `services/api/src/main/java/`). If you publish JaCoCo coverage from a separate job, include `actions/checkout@v4` with `persist-credentials: false` in the `verdict` job so `test-verdict` can resolve package paths against repository files.
 
 ---
 
@@ -498,7 +539,7 @@ steps:
   - script: npm ci && npx vitest run --coverage --coverage.reporter=lcov
     displayName: Run tests with coverage
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/lcov.info
       exclude: |
@@ -518,7 +559,7 @@ For .NET (`coverlet` Cobertura XML):
   - script: dotnet test --collect:"XPlat Code Coverage" --results-directory TestResults
     displayName: Run .NET tests
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: TestResults/**/coverage.cobertura.xml
       format: cobertura
@@ -533,7 +574,7 @@ For Java / Kotlin (Gradle JaCoCo):
   - script: ./gradlew test jacocoTestReport
     displayName: Run Gradle tests
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: '**/build/reports/jacoco/test/jacocoTestReport.xml'
       format: jacoco
@@ -549,14 +590,14 @@ For Java / Kotlin (Gradle JaCoCo):
 Use distinct `reportId` and `title` values for separate sticky PR comment threads, `enforce: false` for non-blocking rollout, or `comment: false` with `summary: true` to publish only to the Build Summary tab.
 
 ```yaml
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/unit/lcov.info
       reportId: unit-tests
       title: Unit Test Coverage
       minLine: '85'
 
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       files: coverage/e2e/lcov.info
       reportId: e2e-tests
@@ -573,7 +614,7 @@ Use distinct `reportId` and `title` values for separate sticky PR comment thread
 Reuse the same `.test-verdict.yml` structure shown in [recipe 11](#11-polyglot-monorepo-with-test-verdictyml-and-working-directory) and point `workingDirectory` at your packages folder:
 
 ```yaml
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     inputs:
       workingDirectory: packages
       config: .test-verdict.yml
@@ -584,7 +625,7 @@ Reuse the same `.test-verdict.yml` structure shown in [recipe 11](#11-polyglot-m
 Name the task step (`name: testVerdict`) to consume its output variables in downstream steps (`condition: succeededOrFailed()`), and optionally pass a custom PAT via `token` to post PR comments under a dedicated account instead of the Build Service identity.
 
 ```yaml
-  - task: TestVerdict@0
+  - task: TestVerdict@1
     name: testVerdict
     inputs:
       files: coverage/lcov.info

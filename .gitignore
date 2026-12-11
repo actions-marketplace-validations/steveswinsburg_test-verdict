@@ -2,6 +2,7 @@ node_modules/
 coverage/
 .DS_Store
 *.log
+.dev.vars
 
 generated_images/
 azure-pipelines/task/index.cjs

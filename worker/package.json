@@ -1,0 +1,16 @@
+{
+  "name": "test-verdict-app-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "secret:app-id": "wrangler secret put GITHUB_APP_ID",
+    "secret:private-key": "wrangler secret put GITHUB_APP_PRIVATE_KEY",
+    "typecheck": "tsc --noEmit -p ../tsconfig.json"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
